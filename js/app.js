@@ -32,11 +32,12 @@
     try {
       const p = JSON.parse(localStorage.getItem(STORAGE_PROFILE) || '{}');
       return {
-        name: (p.name || 'Khách Miền Tây').slice(0, 18),
+        // Tên mặc định cũ không được tính là tên đã nhập
+        name: p.name && p.name !== 'Khách Miền Tây' ? p.name.slice(0, 18) : '',
         avatar: p.avatar || '😊'
       };
     } catch (_) {
-      return { name: 'Khách Miền Tây', avatar: '😊' };
+      return { name: '', avatar: '😊' };
     }
   })();
 
@@ -126,7 +127,7 @@
         const btn = row.querySelector('button');
         if (r.phase !== 'playing') {
           btn.addEventListener('click', () => {
-            syncProfile();
+            if (!requireName()) return;
             net.joinRoom(r.code);
           });
         }
@@ -193,12 +194,26 @@
   }
 
   function syncProfile() {
-    const name = ($('playerNameInput').value || '').trim().slice(0, 18) || 'Khách Miền Tây';
+    const typed = ($('playerNameInput').value || '').trim().slice(0, 18);
+    const name = typed || 'Khách Miền Tây';
     savedProfile.name = name;
     try {
       localStorage.setItem(STORAGE_PROFILE, JSON.stringify(savedProfile));
     } catch (_) {}
     net.setProfile(savedProfile);
+  }
+
+  // Bắt buộc có tên trước khi tạo hoặc tham gia bàn
+  function requireName() {
+    const input = $('playerNameInput');
+    const name = (input.value || '').trim();
+    if (!name || name === 'Khách Miền Tây') {
+      showToast('Vui lòng nhập tên của bạn trước khi tạo hoặc vào bàn.');
+      input.focus();
+      return false;
+    }
+    syncProfile();
+    return true;
   }
 
   function getViewerSeatIndex() {
@@ -321,8 +336,10 @@
     req3S.disabled = !isHost;
 
     $('btnAddBotLobby').disabled = !isHost || roomState.seats.every(Boolean);
-    $('btnStartGame').disabled = !isHost;
-    $('btnStartGame').textContent = isHost ? 'Bắt đầu ván bài' : 'Chờ chủ bàn...';
+    const enoughPlayers = roomState.seats.filter(Boolean).length >= 2;
+    $('btnStartGame').disabled = !isHost || !enoughPlayers;
+    const startLabel = enoughPlayers ? 'Bắt đầu ván bài' : 'Cần ít nhất 2 người';
+    $('btnStartGame').textContent = isHost ? startLabel : 'Chờ chủ bàn...';
   }
 
   // =========================================================
@@ -910,7 +927,7 @@
 
     $('btnCreateRoom').addEventListener('click', () => {
       Audio.unlock();
-      syncProfile();
+      if (!requireName()) return;
       pendingAutoStartOnline = false;
       const def = (activeGameConfig && activeGameConfig.defaultRules) || {};
       net.createRoom({
@@ -927,7 +944,7 @@
 
     $('btnJoinRoom').addEventListener('click', () => {
       Audio.unlock();
-      syncProfile();
+      if (!requireName()) return;
       net.joinRoom($('joinCodeInput').value);
     });
 
@@ -978,12 +995,6 @@
         if (!confirm('Bạn muốn rời bàn và quay về sảnh?')) return;
       }
       net.leaveRoom();
-    });
-
-    $('btnClearSel').addEventListener('click', () => {
-      selectedIds.clear();
-      renderHand();
-      updateActionControls();
     });
 
     $('btnPass').addEventListener('click', () => {

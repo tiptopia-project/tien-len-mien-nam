@@ -52,14 +52,7 @@
       allowEmotes: true
     },
     botNames: ['Út Miền Tây', 'Hai Lúa', 'Tư Bến Tre', 'Ba Cần Thơ', 'Năm Vĩnh Long', 'Sáu Đồng Tháp'],
-    defaultStyleId: 'classic',
-    builtinStyles: {
-      classic: { enabled: true, name: 'Cổ Điển', subtitle: 'Mặt bài trắng ngà truyền thống, rõ nét', badge: 'Mặc định' },
-      moonlit: { enabled: true, name: 'Đêm Trăng', subtitle: 'Xanh đêm ánh bạc & vàng đèn dầu miền Tây', badge: 'Hợp cảnh' },
-      bamboo: { enabled: true, name: 'Giấy Dó', subtitle: 'Sắc giấy cổ truyền, mực tàu & son đỏ', badge: 'Dân gian' }
-    },
-    // Admin-created illustrated decks backed by Cloudinary URLs:
-    // [{ id, name, subtitle, badge, enabled, themeClass, cards: { '3_spades': 'https://res.cloudinary.com/...', 'back': '...' } }]
+    defaultStyleId: '',
     customDecks: []
   };
 
@@ -83,13 +76,6 @@
     }
     if (partial.defaultStyleId) {
       base.defaultStyleId = String(partial.defaultStyleId);
-    }
-    if (partial.builtinStyles && typeof partial.builtinStyles === 'object') {
-      for (const id of Object.keys(base.builtinStyles)) {
-        if (partial.builtinStyles[id] && typeof partial.builtinStyles[id] === 'object') {
-          base.builtinStyles[id] = Object.assign(base.builtinStyles[id], partial.builtinStyles[id]);
-        }
-      }
     }
     if (Array.isArray(partial.customDecks)) {
       base.customDecks = partial.customDecks

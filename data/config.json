@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-25T08:29:00.327Z",
+  "updatedAt": "2026-12-25T09:01:22.003Z",
   "branding": {
     "title": "Tiến Lên Miền Nam",
     "subtitle": "Đánh bài giải trí bên ánh đèn sông nước & trăng rằm quê nhà",
@@ -73,7 +73,11 @@
         "k_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798186834/tien-len-mien-nam/tien-hiep/k_clubs_1798186832666.png",
         "a_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798186911/tien-len-mien-nam/tien-hiep/a_clubs_1798186910668.png",
         "q_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798187106/tien-len-mien-nam/tien-hiep/q_clubs_1798187105381.png",
-        "j_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798187253/tien-len-mien-nam/tien-hiep/j_clubs_1798187252190.png"
+        "j_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798187253/tien-len-mien-nam/tien-hiep/j_clubs_1798187252190.png",
+        "num_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798188070/tien-len-mien-nam/tien-hiep/num_spades_1798188064398.png",
+        "num_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798188207/tien-len-mien-nam/tien-hiep/num_clubs_1798188207215.png",
+        "num_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798188945/tien-len-mien-nam/tien-hiep/num_diamonds_1798188942796.png",
+        "num_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798189273/tien-len-mien-nam/tien-hiep/num_hearts_1798189270922.png"
       }
     }
   ]

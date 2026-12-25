@@ -249,7 +249,7 @@
   // Test bài: xem thử 13 lá xếp sẵn bằng đúng hàm vẽ bài của game
   function renderTestStyleOptions() {
     const select = $('testStyleSelect');
-    const current = select.value || config.defaultStyleId;
+    const current = select.value || getDefaultDeckId();
     // Chỉ xem thử bộ bài tự tạo, không liệt kê 3 bộ mặc định
     const styles = config.customDecks;
     select.innerHTML = styles
@@ -264,7 +264,6 @@
     renderTestStyleOptions();
     // Bật tạm mọi bộ (kể cả bộ đang ẩn) để xem thử, không đổi cấu hình thật
     const preview = SharedConfig.mergeConfig(JSON.parse(JSON.stringify(config)));
-    Object.values(preview.builtinStyles).forEach((s) => (s.enabled = true));
     preview.customDecks.forEach((d) => (d.enabled = true));
     const pageStyle = document.body.dataset.cardStyle;
     CardStyles.applyAdminConfig(preview);
@@ -289,62 +288,16 @@
 
   function renderAll() {
     renderTestStyleOptions();
-    renderBuiltinStyles();
     renderCustomDecksList();
     renderDeckEditor();
     populateSettingsForm();
   }
 
-  function renderBuiltinStyles() {
-    const grid = $('builtinStylesGrid');
-    grid.innerHTML = '';
-    const ids = ['classic', 'moonlit', 'bamboo'];
-    ids.forEach((id) => {
-      const st = config.builtinStyles[id];
-      const isDef = config.defaultStyleId === id;
-      const box = document.createElement('div');
-      box.className = `builtin-style-box ${isDef ? 'is-default' : ''}`;
-      box.innerHTML = `
-        <div class="inline-check-row">
-          <label class="toggle-item" style="font-weight:700;">
-            <input type="checkbox" data-builtin-toggle="${id}" ${st.enabled !== false ? 'checked' : ''} />
-            <span>${escapeHtml(st.name)}</span>
-          </label>
-          <button type="button" class="slot-btn" data-set-default="${id}">${isDef ? '★ Mặc định' : 'Đặt mặc định'}</button>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <input class="admin-input" style="padding:6px 9px; font-size:12.5px;" data-builtin-name="${id}" value="${escapeAttr(st.name)}" placeholder="Tên hiển thị" />
-          <input class="admin-input" style="padding:6px 9px; font-size:12.5px; max-width:96px;" data-builtin-badge="${id}" value="${escapeAttr(st.badge)}" placeholder="Badge" />
-        </div>
-        <input class="admin-input" style="padding:6px 9px; font-size:12px;" data-builtin-sub="${id}" value="${escapeAttr(st.subtitle)}" placeholder="Mô tả" />
-      `;
-
-      box.querySelector(`[data-builtin-toggle="${id}"]`).addEventListener('change', (e) => {
-        config.builtinStyles[id].enabled = e.target.checked;
-        markDirty(true);
-      });
-      box.querySelector(`[data-builtin-name="${id}"]`).addEventListener('input', (e) => {
-        config.builtinStyles[id].name = e.target.value;
-        markDirty(true);
-      });
-      box.querySelector(`[data-builtin-badge="${id}"]`).addEventListener('input', (e) => {
-        config.builtinStyles[id].badge = e.target.value;
-        markDirty(true);
-      });
-      box.querySelector(`[data-builtin-sub="${id}"]`).addEventListener('input', (e) => {
-        config.builtinStyles[id].subtitle = e.target.value;
-        markDirty(true);
-      });
-      box.querySelector(`[data-set-default="${id}"]`).addEventListener('click', () => {
-        config.defaultStyleId = id;
-        config.builtinStyles[id].enabled = true;
-        markDirty(true);
-        renderBuiltinStyles();
-        renderCustomDecksList();
-      });
-
-      grid.appendChild(box);
-    });
+  // Bộ Admin chọn làm mặc định, nếu không có thì bộ đang hiện đầu tiên
+  function getDefaultDeckId() {
+    const visible = config.customDecks.filter((d) => d.enabled !== false);
+    const chosen = visible.find((d) => d.id === config.defaultStyleId) || visible[0];
+    return chosen ? chosen.id : '';
   }
 
   function renderCustomDecksList() {
@@ -357,9 +310,10 @@
     }
 
     config.customDecks.forEach((deck) => {
-      const filled = Object.keys(deck.cards || {}).filter((k) => deck.cards[k]).length;
-      const pct = Math.round((filled / 53) * 100);
-      const isDef = config.defaultStyleId === deck.id;
+      const slotIds = getAllCardSlots().map((slot) => slot.id);
+      const filled = slotIds.filter((k) => deck.cards && deck.cards[k]).length;
+      const pct = Math.round((filled / slotIds.length) * 100);
+      const isDef = getDefaultDeckId() === deck.id;
       const item = document.createElement('div');
       item.className = `deck-item ${deck.id === activeDeckId ? 'active' : ''}`;
       item.innerHTML = `
@@ -369,7 +323,7 @@
         </div>
         <p>${escapeHtml(deck.subtitle || '')}</p>
         <div class="deck-progress-bar"><div class="deck-progress-fill" style="width:${pct}%"></div></div>
-        <small class="muted-text">${filled}/53 ảnh đã tải lên Cloudinary (${pct}%)</small>
+        <small class="muted-text">${filled}/${slotIds.length} ảnh đã tải lên Cloudinary (${pct}%)</small>
       `;
       item.addEventListener('click', () => {
         activeDeckId = deck.id;
@@ -396,7 +350,7 @@
     $('deckSubtitleInput').value = deck.subtitle || '';
     $('deckEnabledCheck').checked = deck.enabled !== false;
     $('btnSetDeckDefault').textContent =
-      config.defaultStyleId === deck.id ? '★ Đang là mặc định' : '★ Đặt mặc định';
+      getDefaultDeckId() === deck.id ? '★ Đang là mặc định' : '★ Đặt mặc định';
 
     renderCardSlots(deck);
   }
@@ -404,7 +358,15 @@
   function getAllCardSlots() {
     const list = [{ id: 'back', title: 'Mặt sau bài', suit: 'back', isBack: true }];
     for (let s = 0; s < 4; s++) {
-      for (let r = 0; r < 13; r++) {
+      const sample = Rules.createCard(0, s);
+      list.push({
+        id: `num_${sample.suitKey}`,
+        title: `Nền 3–10 ${sample.suitSymbol}`,
+        suit: sample.suitKey,
+        card: sample
+      });
+      // Chỉ J, Q, K, A, 2 có ảnh riêng; 3–10 dùng nền chung ở trên
+      for (let r = 8; r < 13; r++) {
         const c = Rules.createCard(r, s);
         list.push({
           id: c.id,
@@ -639,7 +601,7 @@
         showToast('Vui lòng nhập tên bộ bài.', 'error');
         return;
       }
-      if (config.customDecks.some((d) => d.id === id) || ['classic', 'moonlit', 'bamboo'].includes(id)) {
+      if (config.customDecks.some((d) => d.id === id) || id === 'fallback') {
         showToast('Mã bộ bài đã tồn tại, hãy chọn mã khác.', 'error');
         return;
       }
@@ -706,7 +668,6 @@
       config.defaultStyleId = d.id;
       d.enabled = true;
       markDirty(true);
-      renderBuiltinStyles();
       renderCustomDecksList();
       renderDeckEditor();
       showToast(`Đã đặt "${d.name}" làm bộ mặc định (bấm Lưu để xuất bản).`, 'ok');
@@ -716,7 +677,7 @@
       if (!d) return;
       if (!confirm(`Xóa bộ bài "${d.name}" khỏi cấu hình game?`)) return;
       config.customDecks = config.customDecks.filter((x) => x.id !== d.id);
-      if (config.defaultStyleId === d.id) config.defaultStyleId = 'classic';
+      if (config.defaultStyleId === d.id) config.defaultStyleId = '';
       activeDeckId = config.customDecks[0] ? config.customDecks[0].id : null;
       markDirty(true);
       renderAll();

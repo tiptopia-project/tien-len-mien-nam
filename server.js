@@ -388,9 +388,28 @@ function fillEmptySeatsWithBots(room) {
   }
 }
 
+function occupiedSeats(room) {
+  return [0, 1, 2, 3].filter((i) => room.seats[i]);
+}
+
+function pickStarter(room, hands, occupied, isFirstGame) {
+  if (isFirstGame && room.rules.require3SFirstGame) {
+    const holder = hands.findIndex((h) => h.some((c) => c.rank === 0 && c.suit === 0));
+    if (holder >= 0) return { starter: holder, mustInclude3S: true };
+    // Không ai được chia 3♠ (bàn 2–3 người): người giữ lá nhỏ nhất đi trước
+    const lowest = (i) => Math.min(...hands[i].map((c) => c.value));
+    return { starter: occupied.reduce((a, i) => (lowest(i) < lowest(a) ? i : a)), mustInclude3S: false };
+  }
+  if (room.lastWinnerSeat !== null && room.seats[room.lastWinnerSeat]) {
+    return { starter: room.lastWinnerSeat, mustInclude3S: false };
+  }
+  return { starter: occupied[Math.floor(Math.random() * occupied.length)], mustInclude3S: false };
+}
+
 function startGameInRoom(room) {
+  const occupied = occupiedSeats(room);
+  if (occupied.length < 2) return;
   clearBotTimer(room);
-  fillEmptySeatsWithBots(room);
 
   room.roundNumber += 1;
   room.phase = 'playing';
@@ -398,11 +417,11 @@ function startGameInRoom(room) {
   const isFirstGame = room.roundNumber === 1;
   const deck = Rules.shuffleDeck(Rules.createDeck());
   const hands = [[], [], [], []];
-  for (let i = 0; i < 52; i++) {
-    hands[i % 4].push(deck[i]);
+  for (let i = 0; i < occupied.length * 13; i++) {
+    hands[occupied[i % occupied.length]].push(deck[i]);
   }
 
-  for (let i = 0; i < 4; i++) {
+  for (const i of occupied) {
     const seat = room.seats[i];
     seat.hand = Rules.sortByValue(hands[i]);
     seat.passed = false;
@@ -410,16 +429,7 @@ function startGameInRoom(room) {
     seat.lastActionText = '';
   }
 
-  let starter = 0;
-  let mustInclude3S = false;
-  if (isFirstGame && room.rules.require3SFirstGame) {
-    starter = Rules.findCardHolder(hands, 0, 0); // 3♠
-    mustInclude3S = true;
-  } else if (room.lastWinnerSeat !== null && room.seats[room.lastWinnerSeat]) {
-    starter = room.lastWinnerSeat;
-  } else {
-    starter = Math.floor(Math.random() * 4);
-  }
+  const { starter, mustInclude3S } = pickStarter(room, hands, occupied, isFirstGame);
 
   room.game = {
     currentTurn: starter,
@@ -446,6 +456,7 @@ function startGameInRoom(room) {
   if (room.rules.allowInstantWin) {
     for (let offset = 0; offset < 4; offset++) {
       const idx = (starter + offset) % 4;
+        if (!room.seats[idx]) continue;
       const win = Rules.checkInstantWin(room.seats[idx].hand, {
         isFirstGame,
         allowInstantWin: true
@@ -469,7 +480,7 @@ function finishWithInstantWin(room, winnerIdx, winInfo) {
   let totalWon = 0;
   for (let i = 0; i < 4; i++) {
     const s = room.seats[i];
-    if (i === winnerIdx) continue;
+    if (!s || i === winnerIdx) continue;
     const leftover = Rules.calculateLeftoverPenalty(s.hand);
     const loss = 12 + leftover.points;
     totalWon += loss;
@@ -478,7 +489,7 @@ function finishWithInstantWin(room, winnerIdx, winInfo) {
       seatIndex: i,
       name: s.name,
       avatar: s.avatar,
-      rank: 4,
+      rank: occupiedSeats(room).length,
       delta: -loss,
       totalScore: s.score,
       remainingCards: s.hand.length,
@@ -507,13 +518,14 @@ function finalizeRound(room) {
   clearBotTimer(room);
   room.phase = 'ended';
   const order = room.game.finishedOrder.slice();
-  const remaining = [0, 1, 2, 3].filter((i) => !order.includes(i));
+  const remaining = occupiedSeats(room).filter((i) => !order.includes(i));
   remaining.sort((a, b) => room.seats[a].hand.length - room.seats[b].hand.length);
   const fullOrder = order.concat(remaining);
   room.lastWinnerSeat = fullOrder[0];
 
   // Base placement points (fun virtual points)
-  const basePoints = [6, 2, -2, -6];
+  // Điểm theo thứ hạng, tùy số người trong bàn
+  const basePoints = { 2: [6, -6], 3: [6, 0, -6], 4: [6, 2, -2, -6] }[fullOrder.length];
   const deltas = [0, 0, 0, 0];
   const tagsMap = [[], [], [], []];
 
@@ -521,9 +533,8 @@ function finalizeRound(room) {
     room.seats[seatIdx].finishRank = pos + 1;
     deltas[seatIdx] += basePoints[pos];
     if (pos === 0) tagsMap[seatIdx].push('Nhất');
-    else if (pos === 1) tagsMap[seatIdx].push('Nhì');
-    else if (pos === 2) tagsMap[seatIdx].push('Ba');
-    else tagsMap[seatIdx].push('Bét');
+    else if (pos === fullOrder.length - 1) tagsMap[seatIdx].push('Bét');
+    else tagsMap[seatIdx].push(pos === 1 ? 'Nhì' : 'Ba');
   });
 
   // Cóng & Thối penalties paid to winner (first place)
@@ -531,6 +542,7 @@ function finalizeRound(room) {
   for (let i = 0; i < 4; i++) {
     if (i === winner) continue;
     const seat = room.seats[i];
+    if (!seat) continue;
     if (seat.hand.length === 13) {
       deltas[i] -= 10;
       deltas[winner] += 10;
@@ -922,6 +934,10 @@ function handleClientMessage(client, raw) {
     case 'start_game': {
       const room = rooms.get(client.roomCode);
       if (!room || room.hostId !== client.id || room.phase === 'playing') return;
+      if (occupiedSeats(room).length < 2) {
+        sendToClient(client, { type: 'error', message: 'Cần ít nhất 2 người chơi để bắt đầu.' });
+        return;
+      }
       startGameInRoom(room);
       break;
     }
