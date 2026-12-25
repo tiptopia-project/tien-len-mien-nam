@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Trị — Tiến Lên Miền Nam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/cards.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body class="admin-body" data-card-style="moonlit">
+  <!-- Mekong Delta Moonlit Background -->
+  <div class="bg-scene" aria-hidden="true">
+    <div class="bg-image"></div>
+    <div class="bg-vignette"></div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- =========================================================
+       LOGIN GATE (Firebase Auth)
+       ========================================================= -->
+  <section id="adminLoginView" class="admin-login-wrap">
+    <div class="admin-login-card glass-panel">
+      <span class="field-label">BẢNG ĐIỀU KHIỂN QUẢN TRỊ</span>
+      <h1>Tiến Lên Miền Nam</h1>
+      <p class="muted-text" style="margin-bottom: 18px;">
+        Đăng nhập bằng tài khoản <strong>Firebase Auth</strong> để quản lý bộ bài Cloudinary và thiết lập game.
+      </p>
+
+      <div id="loginErrorBox" class="admin-error-box hidden"></div>
+
+      <form id="loginForm">
+        <div class="admin-form-group">
+          <label for="loginEmail" class="field-label">Email Admin</label>
+          <input id="loginEmail" class="admin-input" type="email" placeholder="admin@example.com" required autocomplete="email" />
+        </div>
+        <div class="admin-form-group">
+          <label for="loginPassword" class="field-label">Mật khẩu</label>
+          <input id="loginPassword" class="admin-input" type="password" placeholder="••••••••" required autocomplete="current-password" />
+        </div>
+        <div class="admin-login-actions">
+          <button id="btnEmailLogin" class="btn btn-gold" type="submit">Đăng nhập Email</button>
+          <button id="btnGoogleLogin" class="btn btn-moon" type="button">🔑 Đăng nhập với Google</button>
+          <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none; margin-top:4px;">← Quay lại Game</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       ADMIN DASHBOARD
+       ========================================================= -->
+  <div id="adminDashboardView" class="admin-shell hidden">
+    <header class="admin-topbar glass-panel">
+      <div class="admin-brand">
+        <h2>Quản Trị — Tiến Lên Miền Nam</h2>
+        <small id="adminUserLabel">Đang tải thông tin tài khoản...</small>
+      </div>
+      <div class="admin-top-actions">
+        <span id="unsavedBadge" class="unsaved-dot hidden">● Chưa lưu</span>
+        <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none;">🎮 Mở Game</a>
+        <button id="btnSaveAll" class="btn btn-gold btn-sm" type="button">💾 Lưu &amp; Xuất bản</button>
+        <button id="btnLogout" class="btn btn-outline btn-sm" type="button">Đăng xuất</button>
+      </div>
+    </header>
+
+    <nav class="admin-tabs">
+      <button type="button" class="admin-tab active" data-tab="tabDecks">🎴 Bộ bài &amp; Ảnh Cloudinary</button>
+      <button type="button" class="admin-tab" data-tab="tabSettings">⚙️ Thiết lập Game</button>
+      <button type="button" class="admin-tab" data-tab="tabSecurity">🔐 Quyền Admin &amp; Firestore</button>
+    </nav>
+
+    <!-- TAB 1: DECKS & CLOUDINARY -->
+    <div id="tabDecks" class="tab-panel">
+      <!-- Built-in styles -->
+      <section class="admin-section glass-panel">
+        <div class="admin-section-head">
+          <div>
+            <span class="field-label">BỘ BÀI MẶC ĐỊNH</span>
+            <h3>Các style vector có sẵn</h3>
+          </div>
+        </div>
+        <div id="builtinStylesGrid" class="admin-grid-3"></div>
+      </section>
+
+      <!-- Custom illustrated decks -->
+      <section class="admin-section glass-panel">
+        <div class="admin-section-head">
+          <div>
+            <span class="field-label">CLOUDINARY: dglxrlydv • preset: vocab_images</span>
+            <h3>Bộ bài minh họa riêng (do Admin phát hành)</h3>
+            <p class="muted-text">Người chơi chỉ được chọn trong danh sách style bạn bật — không thể tự tải ảnh bài.</p>
+          </div>
+          <button id="btnOpenNewDeck" class="btn btn-gold btn-sm" type="button">+ Tạo bộ bài mới</button>
+        </div>
+
+        <div id="customDecksList" class="deck-list"></div>
+
+        <!-- Active deck editor -->
+        <div id="deckEditorPanel" class="hidden">
+          <hr style="border:none; border-top:1px solid rgba(182,214,248,0.16); margin: 18px 0;" />
+          <div class="admin-section-head">
+            <div>
+              <span class="field-label">CHỈNH SỬA BỘ BÀI</span>
+              <h3 id="editorDeckTitle">Tên bộ bài</h3>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnSetDeckDefault" class="btn btn-moon btn-sm" type="button">★ Đặt mặc định</button>
+              <button id="btnDeleteDeck" class="btn btn-outline btn-sm" style="border-color:rgba(255,107,107,0.5); color:#ffb8b8;" type="button">🗑 Xóa bộ</button>
+            </div>
+          </div>
+
+          <div class="admin-grid-3" style="margin-bottom: 14px;">
+            <div>
+              <label class="field-label" for="deckNameInput">Tên hiển thị</label>
+              <input id="deckNameInput" class="admin-input" type="text" maxlength="40" />
+            </div>
+            <div>
+              <label class="field-label" for="deckBadgeInput">Nhãn ngắn (Badge)</label>
+              <input id="deckBadgeInput" class="admin-input" type="text" maxlength="18" placeholder="VD: Mới, Dân gian" />
+            </div>
+            <div>
+              <label class="field-label" for="deckThemeSelect">Khung nền dự phòng</label>
+              <select id="deckThemeSelect" class="admin-select">
+                <option value="card-style-custom">Đêm Vàng (Custom)</option>
+                <option value="card-style-moonlit">Đêm Trăng</option>
+                <option value="card-style-classic">Cổ Điển</option>
+                <option value="card-style-bamboo">Giấy Dó</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="admin-grid-2" style="margin-bottom: 16px;">
+            <div>
+              <label class="field-label" for="deckSubtitleInput">Mô tả ngắn</label>
+              <input id="deckSubtitleInput" class="admin-input" type="text" maxlength="80" />
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <label class="toggle-item" style="padding: 10px 12px; background: rgba(4,11,24,0.6); border:1px solid rgba(182,214,248,0.18); border-radius:11px; width:100%;">
+                <input id="deckEnabledCheck" type="checkbox" checked />
+                <span>Hiển thị bộ bài này cho người chơi</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Bulk Cloudinary upload -->
+          <div id="bulkDropzone" class="bulk-dropzone">
+            <strong>Kéo thả nhiều ảnh vào đây để upload hàng loạt lên Cloudinary</strong>
+            <p class="muted-text" style="margin: 6px 0 12px;">
+              Đặt tên file dạng <code>3_spades.png</code>, <code>10_hearts.jpg</code>, <code>j_clubs.webp</code>, <code>2_hearts.png</code>, <code>back.png</code> (hoặc viết tắt <code>3s.png</code>, <code>ah.png</code>, <code>2b.png</code>).
+            </p>
+            <label class="btn btn-moon btn-sm file-btn">
+              📤 Chọn nhiều ảnh từ máy
+              <input id="bulkUploadInput" type="file" accept="image/*" multiple hidden />
+            </label>
+            <div id="bulkUploadStatus" class="upload-status-bar"></div>
+          </div>
+
+          <!-- Filter suits -->
+          <div id="suitFilterBar" class="suit-filter-bar">
+            <button type="button" class="filter-chip active" data-filter="all">Tất cả (53)</button>
+            <button type="button" class="filter-chip" data-filter="back">Mặt sau</button>
+            <button type="button" class="filter-chip" data-filter="spades">♠ Bích</button>
+            <button type="button" class="filter-chip" data-filter="clubs">♣ Chuồn</button>
+            <button type="button" class="filter-chip" data-filter="diamonds">♦ Rô</button>
+            <button type="button" class="filter-chip" data-filter="hearts">♥ Cơ</button>
+            <button type="button" class="filter-chip" data-filter="missing">Chưa có ảnh</button>
+          </div>
+
+          <!-- Hidden single file picker reused by all card slots -->
+          <input id="singleCardFileInput" type="file" accept="image/*" hidden />
+
+          <div id="cardSlotsGrid" class="card-slots-grid"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: GAME SETTINGS -->
+    <div id="tabSettings" class="tab-panel hidden">
+      <section class="admin-section glass-panel">
+        <div class="admin-section-head">
+          <div>
+            <span class="field-label">GIAO DIỆN CHUNG</span>
+            <h3>Thông tin &amp; Thông báo sảnh</h3>
+          </div>
+        </div>
+        <div class="admin-grid-2">
+          <div class="admin-form-group">
+            <label class="field-label" for="cfgTitle">Tên Game</label>
+            <input id="cfgTitle" class="admin-input" type="text" maxlength="50" />
+          </div>
+          <div class="admin-form-group">
+            <label class="field-label" for="cfgCrest">Dòng khẩu hiệu trên cùng</label>
+            <input id="cfgCrest" class="admin-input" type="text" maxlength="60" />
+          </div>
+        </div>
+        <div class="admin-form-group">
+          <label class="field-label" for="cfgSubtitle">Phụ đề dưới tiêu đề</label>
+          <input id="cfgSubtitle" class="admin-input" type="text" maxlength="120" />
+        </div>
+        <div class="admin-form-group">
+          <label class="field-label" for="cfgAnnouncement">Thông báo nổi bật ở sảnh (để trống nếu ẩn)</label>
+          <input id="cfgAnnouncement" class="admin-input" type="text" maxlength="140" placeholder="VD: Chúc bà con cuối tuần chơi vui vẻ!" />
+        </div>
+      </section>
+
+      <section class="admin-section glass-panel">
+        <div class="admin-section-head">
+          <div>
+            <span class="field-label">LUẬT CHƠI &amp; PHÒNG</span>
+            <h3>Thiết lập mặc định</h3>
+          </div>
+        </div>
+        <div class="admin-grid-2">
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <label class="toggle-item"><input id="cfgAllowChop" type="checkbox" /> <span>Mặc định bật luật chặt Heo / Hàng</span></label>
+            <label class="toggle-item"><input id="cfgAllowInstantWin" type="checkbox" /> <span>Mặc định bật Tới Trắng</span></label>
+            <label class="toggle-item"><input id="cfgRequire3S" type="checkbox" /> <span>Mặc định ván đầu 3♠ đi trước</span></label>
+            <label class="toggle-item"><input id="cfgAllowCreateRoom" type="checkbox" /> <span>Cho phép người chơi tạo bàn mới</span></label>
+            <label class="toggle-item"><input id="cfgAllowEmotes" type="checkbox" /> <span>Cho phép dùng câu nói nhanh (Emotes)</span></label>
+          </div>
+          <div>
+            <div class="admin-form-group">
+              <label class="field-label" for="cfgDifficulty">Độ khó máy mặc định</label>
+              <select id="cfgDifficulty" class="admin-select">
+                <option value="easy">Dễ</option>
+                <option value="medium">Vừa</option>
+                <option value="hard">Khó</option>
+              </select>
+            </div>
+            <div class="admin-form-group">
+              <label class="field-label" for="cfgBotNames">Danh sách tên Máy (mỗi dòng 1 tên)</label>
+              <textarea id="cfgBotNames" class="admin-textarea"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 3: SECURITY & FIRESTORE -->
+    <div id="tabSecurity" class="tab-panel hidden">
+      <section class="admin-section glass-panel">
+        <div class="admin-section-head">
+          <div>
+            <span class="field-label">PHÂN QUYỀN</span>
+            <h3>Danh sách Email Admin được phép</h3>
+            <p class="muted-text">
+              Nếu để trống, mọi tài khoản Firebase đăng nhập thành công đều có thể chỉnh sửa (phù hợp lúc thiết lập lần đầu). Khuyên điền email của bạn để khóa quyền!
+            </p>
+          </div>
+        </div>
+        <div class="admin-form-group">
+          <label class="field-label" for="cfgAdminEmails">Mỗi dòng 1 email Admin</label>
+          <textarea id="cfgAdminEmails" class="admin-textarea" placeholder="ban@gmail.com"></textarea>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnAddMyEmail" class="btn btn-outline btn-sm" type="button">+ Thêm email hiện tại của tôi</button>
+          <button id="btnExportJson" class="btn btn-ghost btn-sm" type="button">⬇ Xuất file cấu hình JSON</button>
+          <label class="btn btn-ghost btn-sm file-btn">
+            ⬆ Nhập JSON
+            <input id="importJsonInput" type="file" accept="application/json" hidden />
+          </label>
+        </div>
+      </section>
+
+      <section class="admin-section glass-panel">
+        <div class="admin-section-head">
+          <div>
+            <span class="field-label">FIREBASE PROJECT: eng-vocab-website</span>
+            <h3>Gợi ý Firestore Security Rules</h3>
+            <p class="muted-text">Dán vào Firebase Console → Firestore Database → Rules để chỉ email Admin mới được ghi cấu hình game:</p>
+          </div>
+          <button id="btnCopyRules" class="btn btn-moon btn-sm" type="button">Chép Rules</button>
+        </div>
+        <pre id="firestoreRulesSnippet" class="code-block">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /tlmn_config/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   &amp;&amp; request.auth.token.email in ["EMAIL_ADMIN_CUA_BAN@gmail.com"];
+    }
+  }
+}</pre>
+      </section>
+
+      <section class="admin-section glass-panel">
+        <span class="field-label">TRẠNG THÁI LƯU TRỮ</span>
+        <p id="saveStatusDetails" class="muted-text">
+          Cấu hình được đồng bộ song song lên <strong>Firebase Firestore</strong> (<code>tlmn_config/game_settings</code>) và <strong>Server Node.js</strong> (<code>data/config.json</code>, xác thực bằng Firebase ID Token). Ảnh thẻ bài được lưu tại <strong>Cloudinary</strong> (cloud: <code>dglxrlydv</code>, preset: <code>vocab_images</code>).
+        </p>
+      </section>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE NEW DECK -->
+  <div id="modalNewDeck" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel glass-panel modal-narrow">
+      <div class="modal-header">
+        <div>
+          <span class="field-label">CLOUDINARY DECK</span>
+          <h3>Tạo bộ bài minh họa mới</h3>
+        </div>
+        <button class="modal-close" data-close="modalNewDeck" type="button">✕</button>
+      </div>
+      <div class="admin-form-group">
+        <label class="field-label" for="newDeckName">Tên bộ bài</label>
+        <input id="newDeckName" class="admin-input" type="text" maxlength="40" placeholder="VD: Dân Gian Miền Tây" />
+      </div>
+      <div class="admin-form-group">
+        <label class="field-label" for="newDeckId">Mã bộ (chữ thường không dấu)</label>
+        <input id="newDeckId" class="admin-input" type="text" maxlength="28" placeholder="VD: dan-gian-mien-tay" />
+      </div>
+      <div class="admin-form-group">
+        <label class="field-label" for="newDeckSubtitle">Mô tả ngắn</label>
+        <input id="newDeckSubtitle" class="admin-input" type="text" maxlength="80" placeholder="Bộ ảnh minh họa vẽ tay độc quyền" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="modalNewDeck" type="button">Hủy</button>
+        <button id="btnConfirmNewDeck" class="btn btn-gold" type="button">Tạo bộ bài</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDK v10 -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <!-- Shared game scripts -->
+  <script src="js/firebase-config.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/card-styles.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

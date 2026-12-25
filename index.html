@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tiến Lên Miền Nam — Đêm Trăng Sông Nước Miền Tây</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/cards.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-card-style="classic">
+  <!-- Full-bleed Mekong Delta moonlit river background -->
+  <div class="bg-scene" aria-hidden="true">
+    <div class="bg-image"></div>
+    <div class="bg-vignette"></div>
+    <canvas id="atmosphereCanvas"></canvas>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Dramatic Chop / Instant Win banner -->
+  <div id="dramaticBanner" class="dramatic-banner hidden" aria-hidden="true">
+    <div class="dramatic-banner-inner">
+      <div id="dramaticTitle" class="dramatic-title">CHẶT HEO!</div>
+      <div id="dramaticSub" class="dramatic-sub"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VIEW 1: HOME / LANDING
+       ========================================================= -->
+  <main id="viewHome" class="view view-home active">
+    <div class="home-topbar">
+      <div id="connBadgeHome" class="status-pill">
+        <span class="status-dot"></span>
+        <span class="status-text">Đang khởi tạo...</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnOpenRulesHome" class="icon-pill-btn" type="button" title="Luật chơi">📜 Luật</button>
+        <button id="btnOpenStyleHome" class="icon-pill-btn" type="button" title="Chọn style bài">🎴 Style bài</button>
+        <button id="btnAmbientHome" class="icon-pill-btn" type="button" title="Tiếng sông đêm">🌙</button>
+        <button id="btnMuteHome" class="icon-pill-btn" type="button" title="Âm thanh">🔊</button>
+      </div>
+    </div>
+
+    <div class="home-hero">
+      <div class="hero-crest">
+        <span class="crest-line"></span>
+        <span id="heroCrestLabel" class="crest-label">ĐÊM TRĂNG SÔNG NƯỚC MIỀN TÂY</span>
+        <span class="crest-line"></span>
+      </div>
+      <h1 id="heroTitle" class="hero-title">Tiến Lên Miền Nam</h1>
+      <p id="heroSubtitle" class="hero-subtitle">Đánh bài giải trí bên ánh đèn sông nước &amp; trăng rằm quê nhà</p>
+      <div id="heroAnnouncement" class="announcement-pill hidden"></div>
+    </div>
+
+    <section class="home-card glass-panel">
+      <div class="profile-row">
+        <div class="avatar-picker" id="avatarPicker">
+          <button type="button" class="avatar-btn selected" data-avatar="😊">😊</button>
+          <button type="button" class="avatar-btn" data-avatar="🛶">🛶</button>
+          <button type="button" class="avatar-btn" data-avatar="🥥">🥥</button>
+          <button type="button" class="avatar-btn" data-avatar="🌸">🌸</button>
+          <button type="button" class="avatar-btn" data-avatar="🌙">🌙</button>
+          <button type="button" class="avatar-btn" data-avatar="🎣">🎣</button>
+        </div>
+        <div class="name-input-wrap">
+          <label for="playerNameInput" class="field-label">Tên của bạn</label>
+          <input
+            id="playerNameInput"
+            type="text"
+            maxlength="18"
+            placeholder="Nhập tên người chơi..."
+            value="Khách Miền Tây"
+          />
+        </div>
+      </div>
+
+      <div class="difficulty-row">
+        <span class="field-label">Độ khó máy:</span>
+        <div class="segmented" id="homeDifficultyGroup">
+          <button type="button" class="seg-btn" data-diff="easy">Dễ</button>
+          <button type="button" class="seg-btn active" data-diff="medium">Vừa</button>
+          <button type="button" class="seg-btn" data-diff="hard">Khó</button>
+        </div>
+      </div>
+
+      <div class="home-primary-actions">
+        <button id="btnQuickAI" class="btn btn-gold btn-lg" type="button">
+          <span class="btn-icon">⚔️</span>
+          <span>
+            <strong>Chơi với máy</strong>
+            <small>Vào ván ngay cùng 3 cao thủ miền Tây</small>
+          </span>
+        </button>
+        <button id="btnCreateRoom" class="btn btn-moon btn-lg" type="button">
+          <span class="btn-icon">🏮</span>
+          <span>
+            <strong>Tạo bàn chơi</strong>
+            <small>Lấy mã phòng mời bạn hoặc thêm máy</small>
+          </span>
+        </button>
+      </div>
+
+      <div class="join-divider"><span>Hoặc vào bàn có sẵn</span></div>
+
+      <div class="join-row">
+        <input
+          id="joinCodeInput"
+          type="text"
+          maxlength="8"
+          placeholder="Nhập mã bàn (VD: A7K9P2)"
+          class="join-input"
+        />
+        <button id="btnJoinRoom" class="btn btn-outline" type="button">Vào bàn</button>
+      </div>
+
+      <div id="liveRoomsSection" class="live-rooms hidden">
+        <div class="live-rooms-head">
+          <span>Bàn đang mở</span>
+          <button id="btnRefreshRooms" class="link-btn" type="button">Làm mới</button>
+        </div>
+        <div id="liveRoomsList" class="live-rooms-list"></div>
+      </div>
+
+      <div class="style-strip">
+        <div class="style-strip-info">
+          <span class="field-label">Style bộ bài hiện tại</span>
+          <strong id="homeCurrentStyleName">Cổ Điển</strong>
+        </div>
+        <div id="homeStylePreview" class="style-strip-preview"></div>
+        <button id="btnChangeStyleStrip" class="btn btn-ghost btn-sm" type="button">Đổi style</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       VIEW 2: ROOM WAITING LOBBY
+       ========================================================= -->
+  <main id="viewLobby" class="view view-lobby">
+    <div class="home-topbar">
+      <button id="btnLeaveLobby" class="icon-pill-btn" type="button">← Rời bàn</button>
+      <div class="topbar-actions">
+        <button id="btnOpenStyleLobby" class="icon-pill-btn" type="button">🎴 Style bài</button>
+        <button id="btnMuteLobby" class="icon-pill-btn" type="button">🔊</button>
+      </div>
+    </div>
+
+    <section class="lobby-card glass-panel">
+      <div class="lobby-header">
+        <div>
+          <span class="field-label">PHÒNG CHỜ</span>
+          <h2 id="lobbyRoomTitle" class="lobby-title">Bàn chơi</h2>
+        </div>
+        <div class="room-code-box">
+          <span class="field-label">MÃ BÀN</span>
+          <div class="room-code-row">
+            <strong id="lobbyRoomCode">------</strong>
+            <button id="btnCopyCode" class="btn btn-ghost btn-sm" type="button">Chép mã</button>
+            <button id="btnCopyLink" class="btn btn-outline btn-sm" type="button">Chép link</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="lobbyModeNotice" class="lobby-notice"></div>
+
+      <div id="lobbySeatsGrid" class="lobby-seats-grid"></div>
+
+      <div class="lobby-rules">
+        <label class="toggle-item">
+          <input id="ruleAllowChop" type="checkbox" checked />
+          <span>Luật chặt Heo / Hàng (3 đôi thông, Tứ quý, 4 đôi thông)</span>
+        </label>
+        <label class="toggle-item">
+          <input id="ruleInstantWin" type="checkbox" checked />
+          <span>Tới Trắng (Sảnh rồng, Tứ quý 2, 6 đôi, 5 đôi thông...)</span>
+        </label>
+        <label class="toggle-item">
+          <input id="ruleRequire3S" type="checkbox" checked />
+          <span>Ván đầu người giữ 3♠ đánh trước</span>
+        </label>
+      </div>
+
+      <div class="lobby-footer">
+        <button id="btnAddBotLobby" class="btn btn-outline" type="button">+ Thêm máy</button>
+        <button id="btnStartGame" class="btn btn-gold btn-lg" type="button">Bắt đầu ván bài</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       VIEW 3: GAME TABLE
+       ========================================================= -->
+  <main id="viewTable" class="view view-table">
+    <!-- Top HUD -->
+    <header class="table-hud">
+      <div class="hud-left">
+        <button id="btnLeaveTable" class="icon-pill-btn" type="button" title="Rời bàn">← Sảnh</button>
+        <div class="hud-chip">
+          <span>Bàn</span>
+          <strong id="hudRoomCode">----</strong>
+        </div>
+        <div class="hud-chip">
+          <span>Ván</span>
+          <strong id="hudRoundNum">1</strong>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button id="btnOpenRulesTable" class="icon-pill-btn" type="button" title="Luật chơi">📜</button>
+        <button id="btnOpenStyleTable" class="icon-pill-btn" type="button" title="Chọn style bài">🎴 Style</button>
+        <button id="btnAmbientTable" class="icon-pill-btn" type="button" title="Tiếng sông đêm">🌙</button>
+        <button id="btnMuteTable" class="icon-pill-btn" type="button" title="Âm thanh">🔊</button>
+      </div>
+    </header>
+
+    <!-- Oval Moonlit Table -->
+    <div class="table-stage">
+      <div class="river-table">
+        <div class="river-table-rim"></div>
+        <div class="river-table-felt">
+          <!-- Opponent Seat Top -->
+          <div id="seatTop" class="opponent-seat seat-top"></div>
+          <!-- Opponent Seat Left -->
+          <div id="seatLeft" class="opponent-seat seat-left"></div>
+          <!-- Opponent Seat Right -->
+          <div id="seatRight" class="opponent-seat seat-right"></div>
+
+          <!-- Center Played Cards -->
+          <div class="table-center">
+            <div id="tableComboCards" class="table-combo-cards"></div>
+            <div id="tableComboLabel" class="table-combo-label hidden"></div>
+            <div id="tableEventText" class="table-event-pill">Chờ chia bài...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Player Area -->
+    <footer class="player-dock">
+      <div class="player-status-bar">
+        <div id="selfSeatBadge" class="self-seat-badge"></div>
+        <div id="playHintReason" class="play-hint-reason"></div>
+        <div class="emote-wrap">
+          <button id="btnToggleEmote" class="btn btn-ghost btn-sm" type="button">💬 Câu nói</button>
+          <div id="emotePopover" class="emote-popover hidden">
+            <button type="button" class="emote-opt" data-text="Chặt đẹp luôn bà con ơi! 🔥">Chặt đẹp!</button>
+            <button type="button" class="emote-opt" data-text="Úi giời, Heo bự quá! 🐷">Úi Heo!</button>
+            <button type="button" class="emote-opt" data-text="Cho qua đi chú ơi! 😅">Cho qua!</button>
+            <button type="button" class="emote-opt" data-text="Đợi đó, tui còn hàng! ⚡">Còn hàng!</button>
+            <button type="button" class="emote-opt" data-text="Hay quá miền Tây ơi! 🌙">Hay quá!</button>
+            <button type="button" class="emote-opt" data-text="Nhanh tay lên nè! ⏳">Nhanh tay!</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button id="btnSort" class="btn btn-ghost btn-sm" type="button" title="Phím S">⇅ Xếp bài</button>
+        <button id="btnHint" class="btn btn-ghost btn-sm" type="button" title="Phím H">💡 Gợi ý</button>
+        <button id="btnClearSel" class="btn btn-ghost btn-sm" type="button">✕ Bỏ chọn</button>
+        <button id="btnPass" class="btn btn-outline" type="button" title="Phím P / Esc">Bỏ lượt</button>
+        <button id="btnPlay" class="btn btn-gold" type="button" title="Phím Space / Enter">Đánh bài</button>
+      </div>
+
+      <div id="handContainer" class="hand-container">
+        <div id="handCards" class="hand-cards"></div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =========================================================
+       MODAL: CARD STYLE STUDIO
+       ========================================================= -->
+  <div id="modalStyle" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel glass-panel">
+      <div class="modal-header">
+        <div>
+          <span class="field-label">TÙY BIẾN GIAO DIỆN</span>
+          <h3>Chọn Style Bộ Bài</h3>
+        </div>
+        <button class="modal-close" data-close="modalStyle" type="button">✕</button>
+      </div>
+
+      <div id="styleGrid" class="style-grid"></div>
+
+      <p class="muted-text tiny" style="text-align:center; margin-top: 8px;">
+        Các bộ bài hiển thị tại đây do Quản trị viên phát hành.
+      </p>
+
+      <div class="modal-footer">
+        <button class="btn btn-gold" data-close="modalStyle" type="button">Áp dụng &amp; Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: RULES
+       ========================================================= -->
+  <div id="modalRules" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel glass-panel modal-narrow">
+      <div class="modal-header">
+        <div>
+          <span class="field-label">CẨM NANG</span>
+          <h3>Luật Tiến Lên Miền Nam</h3>
+        </div>
+        <button class="modal-close" data-close="modalRules" type="button">✕</button>
+      </div>
+      <div class="rules-content">
+        <p><strong>Thứ tự giá trị:</strong> 3 &lt; 4 &lt; 5 &lt; 6 &lt; 7 &lt; 8 &lt; 9 &lt; 10 &lt; J &lt; Q &lt; K &lt; A &lt; <strong>2 (Heo)</strong></p>
+        <p><strong>Thứ tự chất:</strong> ♠ Bích &lt; ♣ Chuồn &lt; ♦ Rô &lt; ♥ Cơ</p>
+        <p><strong>Các bộ hợp lệ:</strong> Rác, Đôi, Sám cô, Sảnh (≥3 lá, không có 2), 3 Đôi Thông, Tứ Quý, 4 Đôi Thông.</p>
+        <ul>
+          <li><strong>3 Đôi Thông:</strong> chặt 1 Heo hoặc 3 đôi thông nhỏ hơn.</li>
+          <li><strong>Tứ Quý:</strong> chặt 1 Heo, Đôi Heo, 3 đôi thông hoặc tứ quý nhỏ hơn.</li>
+          <li><strong>4 Đôi Thông:</strong> chặt 1 Heo, Đôi Heo, 3 đôi thông, Tứ quý hoặc 4 đôi thông nhỏ hơn — <em>được phép cắt vòng ngay cả khi đã bỏ lượt!</em></li>
+          <li><strong>Tới Trắng:</strong> Tứ quý Heo, Sảnh rồng (3–A), 5 đôi thông, 6 đôi, 4 sám cô, Tứ quý 3 (ván đầu).</li>
+          <li><strong>Thối / Cóng:</strong> Còn 13 lá khi có người về nhất bị tính Cóng; còn Heo/Hàng cuối ván bị tính Thối điểm (giải trí).</li>
+        </ul>
+        <p><strong>Phím tắt tiện lợi:</strong> <code>Space</code> / <code>Enter</code> Đánh bài • <code>P</code> / <code>Esc</code> Bỏ lượt • <code>H</code> Gợi ý • <code>S</code> Xếp bài. Có thể kéo chuột lướt qua nhiều lá để chọn nhanh!</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-gold" data-close="modalRules" type="button">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: END OF ROUND RESULTS
+       ========================================================= -->
+  <div id="modalResults" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel glass-panel modal-narrow">
+      <div class="modal-header">
+        <div>
+          <span class="field-label">KẾT THÚC VÁN</span>
+          <h3 id="resultsTitle">Bảng Xếp Hạng</h3>
+        </div>
+      </div>
+      <div id="resultsList" class="results-list"></div>
+      <div class="modal-footer results-footer">
+        <button id="btnResultLeave" class="btn btn-outline" type="button">Về sảnh</button>
+        <button id="btnResultNext" class="btn btn-gold" type="button">Ván mới</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts (classic order so file:// works with zero CORS issues) -->
+  <script src="js/firebase-config.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/card-styles.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/atmosphere.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

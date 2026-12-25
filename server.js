@@ -1,0 +1,1168 @@
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const os = require('os');
+
+const Rules = require('./js/rules.js');
+const AI = require('./js/ai.js');
+const SharedConfig = require('./js/firebase-config.js');
+
+const PORT = Number(process.env.PORT) || 3000;
+const ROOT_DIR = __dirname;
+const DATA_DIR = path.join(ROOT_DIR, 'data');
+const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
+
+let gameConfig = loadGameConfig();
+
+function loadGameConfig() {
+  try {
+    if (fs.existsSync(CONFIG_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+      return SharedConfig.mergeConfig(raw);
+    }
+  } catch (err) {
+    console.warn('Could not read data/config.json, using defaults:', err.message);
+  }
+  return SharedConfig.cloneDefaults();
+}
+
+function saveGameConfig(nextCfg) {
+  const merged = SharedConfig.mergeConfig(nextCfg);
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(merged, null, 2), 'utf8');
+  gameConfig = merged;
+  return merged;
+}
+
+function getPublicConfig(cfg) {
+  const copy = JSON.parse(JSON.stringify(cfg));
+  delete copy.adminEmails;
+  return copy;
+}
+
+async function verifyFirebaseIdToken(idToken) {
+  if (!idToken) return null;
+  const apiKey = SharedConfig.FIREBASE_CONFIG.apiKey;
+  const url = `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken })
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data || !Array.isArray(data.users) || data.users.length === 0) return null;
+  const user = data.users[0];
+  return {
+    uid: user.localId,
+    email: (user.email || '').toLowerCase(),
+    emailVerified: Boolean(user.emailVerified),
+    displayName: user.displayName || ''
+  };
+}
+
+function isEmailAllowedAdmin(email) {
+  const list = gameConfig.adminEmails || [];
+  if (list.length === 0) return true; // initial setup mode until admin configures whitelist
+  return list.includes(String(email || '').toLowerCase());
+}
+
+function readJsonBody(req, limitBytes) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > (limitBytes || 2 * 1024 * 1024)) {
+        reject(new Error('Payload too large'));
+        req.destroy();
+        return;
+      }
+      body += chunk.toString('utf8');
+    });
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const DEFAULT_BOT_NAMES = ['Út Miền Tây', 'Hai Lúa', 'Tư Bến Tre', 'Ba Cần Thơ', 'Năm Vĩnh Long', 'Sáu Đồng Tháp'];
+const BOT_AVATARS = ['🛶', '🌾', '🥥', '🌸', '🌙', '🎣'];
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8'
+};
+
+// =========================================================
+// Minimal RFC-6455 WebSocket helpers (zero dependencies)
+// =========================================================
+function encodeWsFrame(text) {
+  const payload = Buffer.from(text, 'utf8');
+  const len = payload.length;
+  let header;
+  if (len < 126) {
+    header = Buffer.alloc(2);
+    header[0] = 0x81; // FIN + text
+    header[1] = len;
+  } else if (len < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 0x81;
+    header[1] = 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 0x81;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(len), 2);
+  }
+  return Buffer.concat([header, payload]);
+}
+
+function encodeWsPong(payload) {
+  const data = payload || Buffer.alloc(0);
+  const header = Buffer.from([0x8a, Math.min(data.length, 125)]);
+  return Buffer.concat([header, data.subarray(0, 125)]);
+}
+
+function parseWsFrames(buffer, onMessage, onPing, onClose) {
+  let offset = 0;
+  while (offset + 2 <= buffer.length) {
+    const b0 = buffer[offset];
+    const b1 = buffer[offset + 1];
+    const opcode = b0 & 0x0f;
+    const masked = (b1 & 0x80) !== 0;
+    let payloadLen = b1 & 0x7f;
+    let cursor = offset + 2;
+
+    if (payloadLen === 126) {
+      if (cursor + 2 > buffer.length) break;
+      payloadLen = buffer.readUInt16BE(cursor);
+      cursor += 2;
+    } else if (payloadLen === 127) {
+      if (cursor + 8 > buffer.length) break;
+      const big = buffer.readBigUInt64BE(cursor);
+      if (big > BigInt(1024 * 1024)) {
+        onClose();
+        return Buffer.alloc(0);
+      }
+      payloadLen = Number(big);
+      cursor += 8;
+    }
+
+    const maskLen = masked ? 4 : 0;
+    if (cursor + maskLen + payloadLen > buffer.length) break;
+
+    let payload;
+    if (masked) {
+      const mask = buffer.subarray(cursor, cursor + 4);
+      cursor += 4;
+      payload = Buffer.alloc(payloadLen);
+      for (let i = 0; i < payloadLen; i++) {
+        payload[i] = buffer[cursor + i] ^ mask[i % 4];
+      }
+    } else {
+      payload = buffer.subarray(cursor, cursor + payloadLen);
+    }
+
+    offset = cursor + payloadLen;
+
+    if (opcode === 0x8) {
+      onClose();
+      return Buffer.alloc(0);
+    }
+    if (opcode === 0x9) {
+      onPing(payload);
+    } else if (opcode === 0x1) {
+      onMessage(payload.toString('utf8'));
+    }
+  }
+  return buffer.subarray(offset);
+}
+
+// =========================================================
+// Room & Game State Management
+// =========================================================
+const clients = new Map(); // clientId -> { id, socket, roomCode, name, avatar }
+const rooms = new Map(); // roomCode -> Room
+
+function randomCode(len) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+function sendToClient(client, msgObj) {
+  if (!client || !client.socket || client.socket.destroyed) return;
+  try {
+    client.socket.write(encodeWsFrame(JSON.stringify(msgObj)));
+  } catch (_) {}
+}
+
+function pickBotProfile(usedNames) {
+  const botNames = (gameConfig.botNames && gameConfig.botNames.length > 0) ? gameConfig.botNames : DEFAULT_BOT_NAMES;
+  for (let i = 0; i < botNames.length; i++) {
+    if (!usedNames.has(botNames[i])) {
+      return { name: botNames[i], avatar: BOT_AVATARS[i % BOT_AVATARS.length] };
+    }
+  }
+  const n = Math.floor(Math.random() * 90 + 10);
+  return { name: `Máy ${n}`, avatar: '🤖' };
+}
+
+function createRoomRecord(hostClient, options) {
+  let code = randomCode(6);
+  while (rooms.has(code)) code = randomCode(6);
+  const rules = Object.assign(
+    {
+      allowChop: gameConfig.defaultRules.allowChop !== false,
+      allowInstantWin: gameConfig.defaultRules.allowInstantWin !== false,
+      require3SFirstGame: gameConfig.defaultRules.require3SFirstGame !== false,
+      difficulty: gameConfig.defaultRules.difficulty || 'medium'
+    },
+    (options && options.rules) || {}
+  );
+  const room = {
+    code,
+    title: String((options && options.title) || `Bàn của ${hostClient.name}`).slice(0, 32),
+    hostId: hostClient.id,
+    phase: 'lobby', // 'lobby' | 'playing' | 'ended'
+    roundNumber: 0,
+    lastWinnerSeat: null,
+    rules,
+    seats: [
+      {
+        seatIndex: 0,
+        playerId: hostClient.id,
+        name: hostClient.name,
+        avatar: hostClient.avatar || '🧑',
+        isBot: false,
+        connected: true,
+        score: 0,
+        hand: [],
+        passed: false,
+        finishRank: null,
+        lastActionText: ''
+      },
+      null,
+      null,
+      null
+    ],
+    game: null,
+    botTimer: null,
+    createdAt: Date.now()
+  };
+  rooms.set(code, room);
+  hostClient.roomCode = code;
+  return room;
+}
+
+function buildPublicRoomState(room, viewerClientId) {
+  const viewerSeatIndex = room.seats.findIndex((s) => s && s.playerId === viewerClientId);
+  const seats = room.seats.map((seat, idx) => {
+    if (!seat) return null;
+    const revealAll = room.phase === 'ended';
+    const isSelf = seat.playerId === viewerClientId;
+    return {
+      seatIndex: idx,
+      playerId: seat.playerId,
+      name: seat.name,
+      avatar: seat.avatar,
+      isBot: seat.isBot,
+      connected: seat.connected,
+      score: seat.score,
+      cardCount: seat.hand.length,
+      hand: isSelf || revealAll ? seat.hand : undefined,
+      passed: seat.passed,
+      finishRank: seat.finishRank,
+      lastActionText: seat.lastActionText
+    };
+  });
+
+  return {
+    code: room.code,
+    title: room.title,
+    hostId: room.hostId,
+    phase: room.phase,
+    roundNumber: room.roundNumber,
+    rules: room.rules,
+    viewerSeatIndex,
+    seats,
+    game: room.game
+      ? {
+          currentTurn: room.game.currentTurn,
+          tableCombo: room.game.tableCombo,
+          tableOwner: room.game.tableOwner,
+          mustInclude3S: room.game.mustInclude3S,
+          lastEvent: room.game.lastEvent,
+          chopChainCount: room.game.chopChainCount,
+          finishedOrder: room.game.finishedOrder,
+          results: room.game.results,
+          instantWin: room.game.instantWin,
+          cutInSeat: room.game.cutInSeat
+        }
+      : null
+  };
+}
+
+function broadcastRoom(room) {
+  for (const seat of room.seats) {
+    if (seat && !seat.isBot) {
+      const client = clients.get(seat.playerId);
+      if (client) {
+        sendToClient(client, {
+          type: 'room_state',
+          state: buildPublicRoomState(room, client.id)
+        });
+      }
+    }
+  }
+}
+
+function clearBotTimer(room) {
+  if (room.botTimer) {
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
+  }
+}
+
+function fillEmptySeatsWithBots(room) {
+  const used = new Set(room.seats.filter(Boolean).map((s) => s.name));
+  for (let i = 0; i < 4; i++) {
+    if (!room.seats[i]) {
+      const prof = pickBotProfile(used);
+      used.add(prof.name);
+      room.seats[i] = {
+        seatIndex: i,
+        playerId: `bot_${room.code}_${i}_${Math.floor(Math.random() * 9999)}`,
+        name: prof.name,
+        avatar: prof.avatar,
+        isBot: true,
+        connected: true,
+        score: 0,
+        hand: [],
+        passed: false,
+        finishRank: null,
+        lastActionText: ''
+      };
+    }
+  }
+}
+
+function startGameInRoom(room) {
+  clearBotTimer(room);
+  fillEmptySeatsWithBots(room);
+
+  room.roundNumber += 1;
+  room.phase = 'playing';
+
+  const isFirstGame = room.roundNumber === 1;
+  const deck = Rules.shuffleDeck(Rules.createDeck());
+  const hands = [[], [], [], []];
+  for (let i = 0; i < 52; i++) {
+    hands[i % 4].push(deck[i]);
+  }
+
+  for (let i = 0; i < 4; i++) {
+    const seat = room.seats[i];
+    seat.hand = Rules.sortByValue(hands[i]);
+    seat.passed = false;
+    seat.finishRank = null;
+    seat.lastActionText = '';
+  }
+
+  let starter = 0;
+  let mustInclude3S = false;
+  if (isFirstGame && room.rules.require3SFirstGame) {
+    starter = Rules.findCardHolder(hands, 0, 0); // 3♠
+    mustInclude3S = true;
+  } else if (room.lastWinnerSeat !== null && room.seats[room.lastWinnerSeat]) {
+    starter = room.lastWinnerSeat;
+  } else {
+    starter = Math.floor(Math.random() * 4);
+  }
+
+  room.game = {
+    currentTurn: starter,
+    tableCombo: null,
+    tableOwner: null,
+    mustInclude3S,
+    chopChainCount: 0,
+    chopAccumUnits: 0,
+    lastChopper: null,
+    finishedOrder: [],
+    results: null,
+    instantWin: null,
+    cutInSeat: null,
+    lastEvent: {
+      kind: 'deal',
+      text: mustInclude3S
+        ? `Ván ${room.roundNumber}: ${room.seats[starter].name} giữ 3♠ đi trước!`
+        : `Ván ${room.roundNumber}: ${room.seats[starter].name} đi trước!`,
+      ts: Date.now()
+    }
+  };
+
+  // Check Tới Trắng
+  if (room.rules.allowInstantWin) {
+    for (let offset = 0; offset < 4; offset++) {
+      const idx = (starter + offset) % 4;
+      const win = Rules.checkInstantWin(room.seats[idx].hand, {
+        isFirstGame,
+        allowInstantWin: true
+      });
+      if (win) {
+        finishWithInstantWin(room, idx, win);
+        broadcastRoom(room);
+        return;
+      }
+    }
+  }
+
+  broadcastRoom(room);
+  scheduleBotIfNeeded(room);
+}
+
+function finishWithInstantWin(room, winnerIdx, winInfo) {
+  room.phase = 'ended';
+  room.lastWinnerSeat = winnerIdx;
+  const results = [];
+  let totalWon = 0;
+  for (let i = 0; i < 4; i++) {
+    const s = room.seats[i];
+    if (i === winnerIdx) continue;
+    const leftover = Rules.calculateLeftoverPenalty(s.hand);
+    const loss = 12 + leftover.points;
+    totalWon += loss;
+    s.score -= loss;
+    results.push({
+      seatIndex: i,
+      name: s.name,
+      avatar: s.avatar,
+      rank: 4,
+      delta: -loss,
+      totalScore: s.score,
+      remainingCards: s.hand.length,
+      tags: ['Thua Tới Trắng'].concat(leftover.tags)
+    });
+  }
+  const w = room.seats[winnerIdx];
+  w.score += totalWon;
+  w.finishRank = 1;
+  results.unshift({
+    seatIndex: winnerIdx,
+    name: w.name,
+    avatar: w.avatar,
+    rank: 1,
+    delta: totalWon,
+    totalScore: w.score,
+    remainingCards: w.hand.length,
+    tags: [winInfo.label]
+  });
+  room.game.instantWin = { seatIndex: winnerIdx, label: winInfo.label };
+  room.game.results = results;
+  room.game.lastEvent = { kind: 'instant_win', seatIndex: winnerIdx, text: `${w.name} ${winInfo.label}`, ts: Date.now() };
+}
+
+function finalizeRound(room) {
+  clearBotTimer(room);
+  room.phase = 'ended';
+  const order = room.game.finishedOrder.slice();
+  const remaining = [0, 1, 2, 3].filter((i) => !order.includes(i));
+  remaining.sort((a, b) => room.seats[a].hand.length - room.seats[b].hand.length);
+  const fullOrder = order.concat(remaining);
+  room.lastWinnerSeat = fullOrder[0];
+
+  // Base placement points (fun virtual points)
+  const basePoints = [6, 2, -2, -6];
+  const deltas = [0, 0, 0, 0];
+  const tagsMap = [[], [], [], []];
+
+  fullOrder.forEach((seatIdx, pos) => {
+    room.seats[seatIdx].finishRank = pos + 1;
+    deltas[seatIdx] += basePoints[pos];
+    if (pos === 0) tagsMap[seatIdx].push('Nhất');
+    else if (pos === 1) tagsMap[seatIdx].push('Nhì');
+    else if (pos === 2) tagsMap[seatIdx].push('Ba');
+    else tagsMap[seatIdx].push('Bét');
+  });
+
+  // Cóng & Thối penalties paid to winner (first place)
+  const winner = fullOrder[0];
+  for (let i = 0; i < 4; i++) {
+    if (i === winner) continue;
+    const seat = room.seats[i];
+    if (seat.hand.length === 13) {
+      deltas[i] -= 10;
+      deltas[winner] += 10;
+      tagsMap[i].push('Cóng (13 lá)');
+    }
+    const leftover = Rules.calculateLeftoverPenalty(seat.hand);
+    if (leftover.points > 0) {
+      deltas[i] -= leftover.points;
+      deltas[winner] += leftover.points;
+      tagsMap[i].push(...leftover.tags);
+    }
+  }
+
+  const results = fullOrder.map((seatIdx, pos) => {
+    const s = room.seats[seatIdx];
+    s.score += deltas[seatIdx];
+    return {
+      seatIndex: seatIdx,
+      name: s.name,
+      avatar: s.avatar,
+      rank: pos + 1,
+      delta: deltas[seatIdx],
+      totalScore: s.score,
+      remainingCards: s.hand.length,
+      tags: tagsMap[seatIdx]
+    };
+  });
+
+  room.game.results = results;
+  room.game.lastEvent = {
+    kind: 'round_end',
+    seatIndex: winner,
+    text: `${room.seats[winner].name} về Nhất!`,
+    ts: Date.now()
+  };
+}
+
+function activeSeatsRemaining(room) {
+  return room.seats.filter((s) => s && s.hand.length > 0).map((s) => s.seatIndex);
+}
+
+function resetTrickForLeader(room, leaderIdx) {
+  room.game.tableCombo = null;
+  room.game.tableOwner = null;
+  room.game.chopChainCount = 0;
+  room.game.chopAccumUnits = 0;
+  room.game.lastChopper = null;
+  for (const s of room.seats) {
+    if (s) {
+      s.passed = false;
+      if (s.hand.length > 0) s.lastActionText = '';
+    }
+  }
+  let target = leaderIdx;
+  if (!room.seats[target] || room.seats[target].hand.length === 0) {
+    target = findNextTurnSeat(room, target, true);
+  }
+  room.game.currentTurn = target;
+}
+
+function findNextTurnSeat(room, fromSeat, ignorePassed) {
+  for (let step = 1; step <= 4; step++) {
+    const idx = (fromSeat + step) % 4;
+    const s = room.seats[idx];
+    if (!s || s.hand.length === 0) continue;
+    if (ignorePassed || !s.passed) return idx;
+  }
+  return fromSeat;
+}
+
+function advanceTurn(room, justPlayedSeat) {
+  const g = room.game;
+  const active = activeSeatsRemaining(room);
+  if (active.length <= 1) {
+    finalizeRound(room);
+    return;
+  }
+
+  // How many active players (excluding tableOwner) have not passed?
+  const contenders = active.filter((idx) => idx === g.tableOwner || !room.seats[idx].passed);
+  if (contenders.length === 1 && contenders[0] === g.tableOwner) {
+    resetTrickForLeader(room, g.tableOwner);
+    g.lastEvent = {
+      kind: 'new_round',
+      seatIndex: g.currentTurn,
+      text: `${room.seats[g.currentTurn].name} cầm cái vòng mới!`,
+      ts: Date.now()
+    };
+    return;
+  }
+  if (contenders.length === 0) {
+    resetTrickForLeader(room, justPlayedSeat);
+    return;
+  }
+
+  const next = findNextTurnSeat(room, justPlayedSeat, false);
+  if (next === g.tableOwner) {
+    resetTrickForLeader(room, g.tableOwner);
+    g.lastEvent = {
+      kind: 'new_round',
+      seatIndex: g.currentTurn,
+      text: `${room.seats[g.currentTurn].name} cầm cái vòng mới!`,
+      ts: Date.now()
+    };
+  } else {
+    g.currentTurn = next;
+  }
+}
+
+function applyPlay(room, seatIndex, cardIds) {
+  if (room.phase !== 'playing' || !room.game) return { ok: false, error: 'Ván chơi chưa bắt đầu.' };
+  const seat = room.seats[seatIndex];
+  if (!seat) return { ok: false, error: 'Không tìm thấy ghế.' };
+  const g = room.game;
+
+  const isCurrentTurn = g.currentTurn === seatIndex;
+  const selected = [];
+  const handIds = new Map(seat.hand.map((c) => [c.id, c]));
+  for (const id of cardIds || []) {
+    if (!handIds.has(id)) return { ok: false, error: 'Lá bài không có trong tay.' };
+    selected.push(handIds.get(id));
+  }
+
+  // Allow out-of-turn cut-in ONLY with 4 đôi thông chopping an active table combo
+  const check = Rules.validatePlay(selected, g.tableCombo, {
+    mustInclude3S: g.mustInclude3S && isCurrentTurn,
+    allowChop: room.rules.allowChop,
+    hasPassedRound: seat.passed
+  });
+
+  if (!isCurrentTurn) {
+    if (
+      room.rules.allowChop &&
+      g.tableCombo &&
+      check.ok &&
+      check.combo.type === 'four_pair_seq' &&
+      check.isChop
+    ) {
+      // Valid 4 đôi thông cut-in!
+      seat.passed = false;
+    } else {
+      return { ok: false, error: 'Chưa tới lượt của bạn.' };
+    }
+  }
+
+  if (!check.ok) {
+    return { ok: false, error: check.reason || 'Nước đánh không hợp lệ.' };
+  }
+
+  // Remove cards from hand
+  const removeSet = new Set(check.combo.cards.map((c) => c.id));
+  seat.hand = seat.hand.filter((c) => !removeSet.has(c.id));
+  seat.lastActionText = check.combo.label;
+
+  // Chop scoring immediately (instant chop transfer!)
+  let chopBanner = null;
+  if (check.isChop && g.tableCombo && g.tableOwner !== null && g.tableOwner !== seatIndex) {
+    const victim = room.seats[g.tableOwner];
+    const penalty = Rules.chopPenaltyUnits(g.tableCombo) + g.chopAccumUnits;
+    if (penalty > 0 && victim) {
+      victim.score -= penalty;
+      seat.score += penalty;
+      g.chopChainCount += 1;
+      g.chopAccumUnits = penalty;
+      g.lastChopper = seatIndex;
+      chopBanner = check.chopText
+        ? `${seat.name}: ${check.chopText} (+${penalty})`
+        : `${seat.name} chặt chồng ${victim.name}! (+${penalty})`;
+    }
+  }
+
+  g.tableCombo = check.combo;
+  g.tableOwner = seatIndex;
+  g.mustInclude3S = false;
+  g.cutInSeat = !isCurrentTurn ? seatIndex : null;
+
+  g.lastEvent = {
+    kind: check.isChop ? 'chop' : 'play',
+    seatIndex,
+    comboLabel: check.combo.label,
+    text: chopBanner || `${seat.name} đánh ${check.combo.label}`,
+    ts: Date.now()
+  };
+
+  if (seat.hand.length === 0 && !g.finishedOrder.includes(seatIndex)) {
+    g.finishedOrder.push(seatIndex);
+    seat.finishRank = g.finishedOrder.length;
+    seat.lastActionText = `Về #${seat.finishRank}`;
+  }
+
+  advanceTurn(room, seatIndex);
+  broadcastRoom(room);
+  if (room.phase === 'playing') scheduleBotIfNeeded(room);
+  return { ok: true };
+}
+
+function applyPass(room, seatIndex) {
+  if (room.phase !== 'playing' || !room.game) return { ok: false, error: 'Ván chơi chưa bắt đầu.' };
+  const g = room.game;
+  if (g.currentTurn !== seatIndex) return { ok: false, error: 'Chưa tới lượt của bạn.' };
+  if (!g.tableCombo) return { ok: false, error: 'Đang cầm cái, không được bỏ lượt.' };
+
+  const seat = room.seats[seatIndex];
+  seat.passed = true;
+  seat.lastActionText = 'Bỏ lượt';
+  g.lastEvent = {
+    kind: 'pass',
+    seatIndex,
+    text: `${seat.name} bỏ lượt`,
+    ts: Date.now()
+  };
+
+  advanceTurn(room, seatIndex);
+  broadcastRoom(room);
+  if (room.phase === 'playing') scheduleBotIfNeeded(room);
+  return { ok: true };
+}
+
+function scheduleBotIfNeeded(room) {
+  clearBotTimer(room);
+  if (room.phase !== 'playing' || !room.game) return;
+  const seatIdx = room.game.currentTurn;
+  const seat = room.seats[seatIdx];
+  if (!seat || !seat.isBot) return;
+
+  room.botTimer = setTimeout(() => {
+    if (room.phase !== 'playing' || !room.game || room.game.currentTurn !== seatIdx) return;
+    const oppCounts = room.seats
+      .filter((s, i) => s && i !== seatIdx && s.hand.length > 0)
+      .map((s) => s.hand.length);
+
+    const move = AI.chooseMove(seat.hand, room.game.tableCombo, {
+      difficulty: room.rules.difficulty || 'medium',
+      mustInclude3S: room.game.mustInclude3S,
+      allowChop: room.rules.allowChop,
+      hasPassedRound: seat.passed,
+      opponentCounts: oppCounts.length ? oppCounts : [13]
+    });
+
+    if (move && move.length > 0) {
+      applyPlay(room, seatIdx, move.map((c) => c.id));
+    } else if (room.game.tableCombo) {
+      applyPass(room, seatIdx);
+    }
+  }, 750 + Math.floor(Math.random() * 450));
+}
+
+function handleLeaveRoom(client) {
+  if (!client.roomCode) return;
+  const room = rooms.get(client.roomCode);
+  client.roomCode = null;
+  if (!room) return;
+
+  const idx = room.seats.findIndex((s) => s && s.playerId === client.id);
+  if (idx !== -1) {
+    if (room.phase === 'playing') {
+      // Replace departing human with a bot so game continues smoothly
+      const used = new Set(room.seats.filter(Boolean).map((s) => s.name));
+      const prof = pickBotProfile(used);
+      room.seats[idx].isBot = true;
+      room.seats[idx].playerId = `bot_${room.code}_${idx}_${Date.now()}`;
+      room.seats[idx].name = `${room.seats[idx].name} (Máy)`;
+      room.seats[idx].avatar = prof.avatar;
+    } else {
+      room.seats[idx] = null;
+    }
+  }
+
+  const remainingHumans = room.seats.filter((s) => s && !s.isBot);
+  if (remainingHumans.length === 0) {
+    clearBotTimer(room);
+    rooms.delete(room.code);
+    return;
+  }
+
+  if (room.hostId === client.id) {
+    room.hostId = remainingHumans[0].playerId;
+  }
+  broadcastRoom(room);
+  if (room.phase === 'playing') scheduleBotIfNeeded(room);
+}
+
+function handleClientMessage(client, raw) {
+  let msg;
+  try {
+    msg = JSON.parse(raw);
+  } catch (_) {
+    return;
+  }
+
+  if (msg.name) client.name = String(msg.name).trim().slice(0, 18) || 'Khách';
+  if (msg.avatar) client.avatar = String(msg.avatar).slice(0, 4);
+
+  switch (msg.type) {
+    case 'create_room': {
+      if (gameConfig.defaultRules && gameConfig.defaultRules.allowCreateRoom === false && !msg.fillBots) {
+        sendToClient(client, { type: 'error', message: 'Admin hiện đang tạm khóa tính năng tạo bàn mới.' });
+        return;
+      }
+      handleLeaveRoom(client);
+      const room = createRoomRecord(client, {
+        title: msg.title,
+        rules: msg.rules
+      });
+      if (msg.fillBots) fillEmptySeatsWithBots(room);
+      sendToClient(client, { type: 'room_joined', code: room.code });
+      broadcastRoom(room);
+      break;
+    }
+    case 'join_room': {
+      const code = String(msg.code || '').trim().toUpperCase();
+      const room = rooms.get(code);
+      if (!room) {
+        sendToClient(client, { type: 'error', message: `Không tìm thấy bàn "${code}".` });
+        return;
+      }
+      if (room.phase === 'playing') {
+        sendToClient(client, { type: 'error', message: 'Bàn này đang trong ván đấu.' });
+        return;
+      }
+      let openIdx = room.seats.findIndex((s) => s === null);
+      if (openIdx === -1) {
+        // Replace a bot slot if available
+        openIdx = room.seats.findIndex((s) => s && s.isBot);
+      }
+      if (openIdx === -1) {
+        sendToClient(client, { type: 'error', message: 'Bàn đã đủ 4 người chơi.' });
+        return;
+      }
+      handleLeaveRoom(client);
+      room.seats[openIdx] = {
+        seatIndex: openIdx,
+        playerId: client.id,
+        name: client.name,
+        avatar: client.avatar || '🧑',
+        isBot: false,
+        connected: true,
+        score: 0,
+        hand: [],
+        passed: false,
+        finishRank: null,
+        lastActionText: ''
+      };
+      client.roomCode = code;
+      sendToClient(client, { type: 'room_joined', code });
+      broadcastRoom(room);
+      break;
+    }
+    case 'add_bot': {
+      const room = rooms.get(client.roomCode);
+      if (!room || room.hostId !== client.id || room.phase === 'playing') return;
+      const openIdx = room.seats.findIndex((s) => s === null);
+      if (openIdx === -1) return;
+      const used = new Set(room.seats.filter(Boolean).map((s) => s.name));
+      const prof = pickBotProfile(used);
+      room.seats[openIdx] = {
+        seatIndex: openIdx,
+        playerId: `bot_${room.code}_${openIdx}_${Math.floor(Math.random() * 9999)}`,
+        name: prof.name,
+        avatar: prof.avatar,
+        isBot: true,
+        connected: true,
+        score: 0,
+        hand: [],
+        passed: false,
+        finishRank: null,
+        lastActionText: ''
+      };
+      broadcastRoom(room);
+      break;
+    }
+    case 'remove_seat': {
+      const room = rooms.get(client.roomCode);
+      if (!room || room.hostId !== client.id || room.phase === 'playing') return;
+      const idx = Number(msg.seatIndex);
+      if (idx >= 0 && idx < 4 && room.seats[idx] && room.seats[idx].isBot) {
+        room.seats[idx] = null;
+        broadcastRoom(room);
+      }
+      break;
+    }
+    case 'update_rules': {
+      const room = rooms.get(client.roomCode);
+      if (!room || room.hostId !== client.id) return;
+      room.rules = Object.assign({}, room.rules, msg.rules || {});
+      broadcastRoom(room);
+      break;
+    }
+    case 'start_game': {
+      const room = rooms.get(client.roomCode);
+      if (!room || room.hostId !== client.id || room.phase === 'playing') return;
+      startGameInRoom(room);
+      break;
+    }
+    case 'play_cards': {
+      const room = rooms.get(client.roomCode);
+      if (!room) return;
+      const idx = room.seats.findIndex((s) => s && s.playerId === client.id);
+      if (idx === -1) return;
+      const res = applyPlay(room, idx, msg.cardIds);
+      if (!res.ok) sendToClient(client, { type: 'error', message: res.error });
+      break;
+    }
+    case 'pass_turn': {
+      const room = rooms.get(client.roomCode);
+      if (!room) return;
+      const idx = room.seats.findIndex((s) => s && s.playerId === client.id);
+      if (idx === -1) return;
+      const res = applyPass(room, idx);
+      if (!res.ok) sendToClient(client, { type: 'error', message: res.error });
+      break;
+    }
+    case 'chat_emote': {
+      const room = rooms.get(client.roomCode);
+      if (!room) return;
+      const idx = room.seats.findIndex((s) => s && s.playerId === client.id);
+      if (idx === -1) return;
+      const text = String(msg.text || '').slice(0, 60);
+      if (!text) return;
+      for (const s of room.seats) {
+        if (s && !s.isBot) {
+          const c = clients.get(s.playerId);
+          if (c) {
+            sendToClient(c, {
+              type: 'emote',
+              seatIndex: idx,
+              name: room.seats[idx].name,
+              text,
+              ts: Date.now()
+            });
+          }
+        }
+      }
+      break;
+    }
+    case 'leave_room': {
+      handleLeaveRoom(client);
+      sendToClient(client, { type: 'left_room' });
+      break;
+    }
+    case 'list_rooms': {
+      const list = [];
+      for (const r of rooms.values()) {
+        const occupied = r.seats.filter(Boolean).length;
+        list.push({
+          code: r.code,
+          title: r.title,
+          phase: r.phase,
+          players: occupied,
+          humans: r.seats.filter((s) => s && !s.isBot).length
+        });
+      }
+      sendToClient(client, { type: 'room_list', rooms: list });
+      break;
+    }
+  }
+}
+
+// =========================================================
+// HTTP Static Server + WebSocket Upgrade
+// =========================================================
+const server = http.createServer(async (req, res) => {
+  const urlPath = (req.url || '/').split('?')[0];
+
+  // Public game configuration (no adminEmails leaked)
+  if (urlPath === '/api/config' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(getPublicConfig(gameConfig)));
+    return;
+  }
+
+  // Authenticated admin config read
+  if (urlPath === '/api/admin/config' && req.method === 'GET') {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const user = await verifyFirebaseIdToken(token);
+    if (!user) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Chưa xác thực Firebase.' }));
+      return;
+    }
+    if (!isEmailAllowedAdmin(user.email)) {
+      res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Tài khoản này không có quyền Admin.' }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify({ config: gameConfig, user }));
+    return;
+  }
+
+  // Authenticated admin config write (verified via Firebase ID token)
+  if (urlPath === '/api/config' && (req.method === 'POST' || req.method === 'PUT')) {
+    try {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const user = await verifyFirebaseIdToken(token);
+      if (!user) {
+        res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: 'Chưa đăng nhập Firebase hoặc phiên đã hết hạn.' }));
+        return;
+      }
+      if (!isEmailAllowedAdmin(user.email)) {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: `Email "${user.email}" không nằm trong danh sách Admin.` }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      body.updatedAt = new Date().toISOString();
+      body.updatedBy = user.email;
+      const saved = saveGameConfig(body);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, config: saved }));
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: err.message || 'Lỗi lưu cấu hình.' }));
+    }
+    return;
+  }
+
+  if (urlPath === '/api/custom-cards') {
+    const customDir = path.join(ROOT_DIR, 'assets', 'cards', 'custom');
+    fs.readdir(customDir, (err, files) => {
+      if (err) {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ files: [] }));
+        return;
+      }
+      const imgFiles = files.filter((f) => /\.(png|jpg|jpeg|webp|svg)$/i.test(f));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(JSON.stringify({ files: imgFiles }));
+    });
+    return;
+  }
+  let safePath = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, '');
+  if (safePath === '/' || safePath === '\\') safePath = '/index.html';
+  if (safePath === '/admin' || safePath === '\\admin' || safePath === '/admin/') safePath = '/admin.html';
+  const filePath = path.join(ROOT_DIR, safePath);
+
+  if (!filePath.startsWith(ROOT_DIR)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+
+  fs.stat(filePath, (err, stat) => {
+    if (err || !stat.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not found');
+      return;
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-cache'
+    });
+    fs.createReadStream(filePath).pipe(res);
+  });
+});
+
+server.on('upgrade', (req, socket) => {
+  const urlPath = (req.url || '').split('?')[0];
+  if (urlPath !== '/ws') {
+    socket.destroy();
+    return;
+  }
+  const key = req.headers['sec-websocket-key'];
+  if (!key) {
+    socket.destroy();
+    return;
+  }
+  const accept = crypto
+    .createHash('sha1')
+    .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+    .digest('base64');
+
+  socket.write(
+    [
+      'HTTP/1.1 101 Switching Protocols',
+      'Upgrade: websocket',
+      'Connection: Upgrade',
+      `Sec-WebSocket-Accept: ${accept}`,
+      '',
+      ''
+    ].join('\r\n')
+  );
+
+  const clientId = crypto.randomBytes(8).toString('hex');
+  const client = { id: clientId, socket, roomCode: null, name: 'Khách', avatar: '🧑' };
+  clients.set(clientId, client);
+  setImmediate(() => {
+    if (clients.has(clientId)) sendToClient(client, { type: 'welcome', clientId });
+  });
+
+  let buffer = Buffer.alloc(0);
+  socket.on('data', (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    buffer = parseWsFrames(
+      buffer,
+      (text) => handleClientMessage(client, text),
+      (pingPayload) => {
+        if (!socket.destroyed) socket.write(encodeWsPong(pingPayload));
+      },
+      () => {
+        socket.end();
+      }
+    );
+  });
+
+  const cleanup = () => {
+    if (clients.has(clientId)) {
+      handleLeaveRoom(client);
+      clients.delete(clientId);
+    }
+  };
+  socket.on('close', cleanup);
+  socket.on('error', cleanup);
+});
+
+function getLocalLanIp() {
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name]) {
+      if (net.family === 'IPv4' && !net.internal) return net.address;
+    }
+  }
+  return 'localhost';
+}
+
+server.on('error', (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error(`\n[!] Cổng ${PORT} đang được sử dụng (có thể server đang chạy sẵn ở cửa sổ khác).`);
+    console.error(`    Bạn có thể mở ngay http://localhost:${PORT} hoặc chạy với cổng khác:`);
+    console.error(`    CMD:        set PORT=${PORT + 1} && node server.js`);
+    console.error(`    PowerShell: $env:PORT=${PORT + 1}; node server.js\n`);
+    process.exit(1);
+  }
+  throw err;
+});
+
+server.listen(PORT, () => {
+  const lanIp = getLocalLanIp();
+  console.log('');
+  console.log('=======================================================');
+  console.log('  TIẾN LÊN MIỀN NAM — ĐÊM TRĂNG SÔNG NƯỚC MIỀN TÂY');
+  console.log('=======================================================');
+  console.log(`  Mở trên máy này:    http://localhost:${PORT}`);
+  console.log(`  Trang quản trị:     http://localhost:${PORT}/admin`);
+  console.log(`  Mời bạn cùng Wi-Fi: http://${lanIp}:${PORT}`);
+  console.log('  Nhấn Ctrl+C để dừng server.');
+  console.log('=======================================================');
+  console.log('');
+});

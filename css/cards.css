@@ -1,0 +1,464 @@
+/* =========================================================
+   Playing Card Rendering & 4 Switchable Card Styles
+   ========================================================= */
+
+.playing-card {
+  --cw: 78px;
+  --ch: 112px;
+  position: relative;
+  width: var(--cw);
+  height: var(--ch);
+  border-radius: 10px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
+}
+
+.playing-card.card-size-table {
+  --cw: 72px;
+  --ch: 104px;
+  border-radius: 9px;
+  cursor: default;
+}
+
+.playing-card.card-size-mini {
+  --cw: 34px;
+  --ch: 48px;
+  border-radius: 5px;
+  cursor: default;
+}
+
+.playing-card.card-size-preview {
+  --cw: 54px;
+  --ch: 78px;
+  border-radius: 7px;
+  cursor: default;
+}
+
+.card-face-fallback {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-custom-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 4;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.playing-card.has-custom-img .card-face-fallback {
+  opacity: 0;
+}
+
+/* Suit SVG sizing */
+.suit-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+
+/* Corners */
+.card-corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  gap: 2px;
+  z-index: 2;
+}
+
+.card-corner-tl {
+  top: 5px;
+  left: 5px;
+}
+
+.card-corner-br {
+  bottom: 5px;
+  right: 5px;
+  transform: rotate(180deg);
+}
+
+.corner-rank {
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.04em;
+}
+
+.card-size-table .corner-rank {
+  font-size: 14px;
+}
+
+.card-size-preview .corner-rank {
+  font-size: 11px;
+}
+
+.corner-suit {
+  width: 12px;
+  height: 12px;
+  display: flex;
+}
+
+.card-size-table .corner-suit {
+  width: 10px;
+  height: 10px;
+}
+
+.card-size-preview .corner-suit {
+  width: 8px;
+  height: 8px;
+}
+
+/* Center emblems */
+.card-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.center-suit-main {
+  width: 34px;
+  height: 34px;
+  opacity: 0.92;
+}
+
+.card-size-table .center-suit-main {
+  width: 28px;
+  height: 28px;
+}
+
+.card-size-preview .center-suit-main {
+  width: 20px;
+  height: 20px;
+}
+
+.card-center-heo .heo-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 1px 5px;
+  border-radius: 99px;
+  margin-bottom: 3px;
+  border: 1px solid currentColor;
+  opacity: 0.85;
+}
+
+.card-size-preview .heo-tag {
+  font-size: 6px;
+  padding: 0 3px;
+}
+
+.court-frame {
+  width: 62%;
+  height: 58%;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  opacity: 0.9;
+  position: relative;
+}
+
+.court-letter {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.card-size-table .court-letter {
+  font-size: 16px;
+}
+
+.card-size-preview .court-letter {
+  font-size: 12px;
+}
+
+.court-suit {
+  width: 16px;
+  height: 16px;
+}
+
+.card-size-preview .court-suit {
+  width: 10px;
+  height: 10px;
+}
+
+.court-title {
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  opacity: 0.72;
+}
+
+.card-size-preview .court-title {
+  display: none;
+}
+
+.ace-medallion {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 1.5px solid currentColor;
+}
+
+.card-size-table .ace-medallion {
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+}
+
+.card-size-preview .ace-medallion {
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+}
+
+/* Interactive states */
+.playing-card.selected {
+  transform: translateY(-22px) scale(1.03) !important;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.7), 0 0 0 2.5px #f6b856, 0 0 22px rgba(246, 184, 86, 0.55);
+  z-index: 60 !important;
+}
+
+.playing-card.hinted:not(.selected) {
+  transform: translateY(-14px) !important;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65), 0 0 0 2px #8be9ff, 0 0 20px rgba(139, 233, 255, 0.55);
+}
+
+.playing-card.disabled {
+  filter: brightness(0.72) saturate(0.75);
+}
+
+.hand-cards .playing-card:hover:not(.selected) {
+  transform: translateY(-12px);
+  z-index: 50 !important;
+}
+
+/* =========================================================
+   STYLE 1: CLASSIC (Cổ Điển — Mặc định)
+   ========================================================= */
+.card-style-classic {
+  background: linear-gradient(155deg, #ffffff 0%, #f5f1e8 60%, #ebe3d3 100%);
+  border: 1.5px solid #d5cab6;
+}
+
+.card-style-classic.suit-black {
+  color: #161d2b;
+}
+
+.card-style-classic.suit-red {
+  color: #c82832;
+}
+
+.card-style-classic.is-heo {
+  border-color: rgba(212, 154, 62, 0.7);
+}
+
+.card-style-classic.card-back {
+  background: linear-gradient(145deg, #1b3b64 0%, #0e2240 100%);
+  border: 2px solid #e7edf6;
+}
+
+.card-style-classic .card-back-pattern {
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.08) 0 3px,
+      transparent 3px 7px
+    );
+}
+
+.card-style-classic .card-back-inner {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(206, 226, 255, 0.45);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f6b856;
+  font-size: 14px;
+}
+
+/* =========================================================
+   STYLE 2: MOONLIT (Đêm Trăng Miền Tây)
+   ========================================================= */
+.card-style-moonlit {
+  background:
+    radial-gradient(circle at 80% 15%, rgba(164, 214, 255, 0.16), transparent 45%),
+    linear-gradient(160deg, #11223d 0%, #0b162b 58%, #081020 100%);
+  border: 1.5px solid rgba(166, 206, 245, 0.52);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7), 0 0 1px rgba(210, 232, 255, 0.5) inset;
+}
+
+.card-style-moonlit::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(173, 212, 250, 0.2);
+  border-radius: 7px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.card-style-moonlit.suit-black {
+  color: #cfe8ff;
+  text-shadow: 0 0 10px rgba(130, 200, 255, 0.4);
+}
+
+.card-style-moonlit.suit-red {
+  color: #ffba6b;
+  text-shadow: 0 0 12px rgba(255, 166, 77, 0.45);
+}
+
+.card-style-moonlit.is-heo {
+  border-color: #f6b856;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.75), 0 0 14px rgba(246, 184, 86, 0.3);
+}
+
+.card-style-moonlit.card-back {
+  background:
+    radial-gradient(circle at 72% 28%, rgba(208, 232, 255, 0.32), transparent 36%),
+    linear-gradient(155deg, #0c1d38 0%, #060f20 100%);
+  border: 1.5px solid rgba(190, 220, 255, 0.55);
+}
+
+.card-style-moonlit .card-back-pattern {
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+}
+
+.card-style-moonlit .card-back-inner {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(195, 226, 255, 0.32);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d7ecff;
+  font-size: 13px;
+  text-shadow: 0 0 8px rgba(180, 220, 255, 0.8);
+}
+
+/* =========================================================
+   STYLE 3: BAMBOO / GIẤY DÓ (Sông Nước Cổ Trang)
+   ========================================================= */
+.card-style-bamboo {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 248, 225, 0.65), transparent 55%),
+    linear-gradient(160deg, #f3e6c8 0%, #e5d2a7 60%, #d7bf8c 100%);
+  border: 1.5px solid #8a6c40;
+}
+
+.card-style-bamboo::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(102, 74, 38, 0.35);
+  border-radius: 7px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.card-style-bamboo.suit-black {
+  color: #1f332c;
+}
+
+.card-style-bamboo.suit-red {
+  color: #a82b23;
+}
+
+.card-style-bamboo.card-back {
+  background: linear-gradient(155deg, #274337 0%, #152820 100%);
+  border: 1.5px solid #d7bf8c;
+}
+
+.card-style-bamboo .card-back-pattern {
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+}
+
+.card-style-bamboo .card-back-inner {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed rgba(215, 191, 140, 0.65);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e8cfa0;
+  font-size: 13px;
+}
+
+/* =========================================================
+   STYLE 4: CUSTOM (Ảnh Minh Họa Riêng — fallback matches moonlit gold)
+   ========================================================= */
+.card-style-custom {
+  background:
+    radial-gradient(circle at 75% 20%, rgba(246, 184, 86, 0.14), transparent 45%),
+    linear-gradient(155deg, #1b2434 0%, #0e1420 100%);
+  border: 1.5px solid rgba(246, 184, 86, 0.5);
+}
+
+.card-style-custom.suit-black {
+  color: #dcebfa;
+}
+
+.card-style-custom.suit-red {
+  color: #ff8e7a;
+}
+
+.card-style-custom.card-back {
+  background: linear-gradient(145deg, #252038 0%, #0d1220 100%);
+  border: 1.5px solid rgba(246, 184, 86, 0.6);
+}
+
+.card-style-custom .card-back-pattern {
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+}
+
+.card-style-custom .card-back-inner {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(246, 184, 86, 0.4);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f6b856;
+  font-size: 14px;
+}

@@ -1,0 +1,330 @@
+(function (root) {
+  'use strict';
+
+  const Rules = root.TLMN.Rules;
+  const SharedConfig = root.TLMN.Config;
+
+  const STORAGE_KEY = 'tlmn_card_style_v1';
+
+  // Built-in vector card styles (Admin can toggle visibility, rename, or choose default)
+  const BASE_BUILTIN_STYLES = [
+    {
+      id: 'classic',
+      name: 'Cổ Điển',
+      subtitle: 'Mặt bài trắng ngà truyền thống, rõ nét',
+      badge: 'Mặc định',
+      themeClass: 'card-style-classic',
+      previewSuit: 'hearts',
+      isBuiltin: true,
+      enabled: true,
+      cards: {}
+    },
+    {
+      id: 'moonlit',
+      name: 'Đêm Trăng',
+      subtitle: 'Xanh đêm ánh bạc & vàng đèn dầu miền Tây',
+      badge: 'Hợp cảnh',
+      themeClass: 'card-style-moonlit',
+      previewSuit: 'spades',
+      isBuiltin: true,
+      enabled: true,
+      cards: {}
+    },
+    {
+      id: 'bamboo',
+      name: 'Giấy Dó',
+      subtitle: 'Sắc giấy cổ truyền, mực tàu & son đỏ',
+      badge: 'Dân gian',
+      themeClass: 'card-style-bamboo',
+      previewSuit: 'diamonds',
+      isBuiltin: true,
+      enabled: true,
+      cards: {}
+    }
+  ];
+
+  // Dynamic style registry driven strictly by Admin config (no user uploads)
+  let availableStyles = BASE_BUILTIN_STYLES.slice();
+  let defaultStyleId = 'classic';
+  let currentStyleId = loadSavedStyleId();
+
+  function loadSavedStyleId() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return saved;
+    } catch (_) {}
+    return defaultStyleId;
+  }
+
+  function applyAdminConfig(cfg) {
+    const merged = SharedConfig ? SharedConfig.mergeConfig(cfg) : cfg;
+    const nextList = [];
+
+    // Built-in styles toggled by admin
+    for (const base of BASE_BUILTIN_STYLES) {
+      const override = merged.builtinStyles && merged.builtinStyles[base.id];
+      const enabled = override ? override.enabled !== false : true;
+      if (enabled) {
+        nextList.push(
+          Object.assign({}, base, {
+            name: (override && override.name) || base.name,
+            subtitle: (override && override.subtitle) || base.subtitle,
+            badge: (override && override.badge) || base.badge,
+            enabled: true,
+            cards: {}
+          })
+        );
+      }
+    }
+
+    // Admin-published illustrated decks (Cloudinary URLs)
+    if (Array.isArray(merged.customDecks)) {
+      for (const deck of merged.customDecks) {
+        if (!deck || deck.enabled === false) continue;
+        nextList.push({
+          id: deck.id,
+          name: deck.name,
+          subtitle: deck.subtitle || 'Bộ bài minh họa',
+          badge: deck.badge || 'Minh họa',
+          themeClass: deck.themeClass || 'card-style-custom',
+          isBuiltin: false,
+          enabled: true,
+          cards: deck.cards || {}
+        });
+      }
+    }
+
+    // Always guarantee at least 1 style exists
+    if (nextList.length === 0) {
+      nextList.push(Object.assign({}, BASE_BUILTIN_STYLES[0]));
+    }
+
+    availableStyles = nextList;
+    defaultStyleId =
+      merged.defaultStyleId && availableStyles.some((s) => s.id === merged.defaultStyleId)
+        ? merged.defaultStyleId
+        : availableStyles[0].id;
+
+    // Ensure currently selected style is still enabled by admin
+    if (!availableStyles.some((s) => s.id === currentStyleId)) {
+      currentStyleId = defaultStyleId;
+      try {
+        localStorage.setItem(STORAGE_KEY, currentStyleId);
+      } catch (_) {}
+    }
+
+    if (typeof document !== 'undefined') {
+      document.body.dataset.cardStyle = currentStyleId;
+    }
+    window.dispatchEvent(new CustomEvent('tlmn:cardstylechange', { detail: getCurrentStyle() }));
+  }
+
+  function getStyles() {
+    return availableStyles.slice();
+  }
+
+  function getCurrentStyle() {
+    return availableStyles.find((s) => s.id === currentStyleId) || availableStyles[0];
+  }
+
+  function getCurrentStyleId() {
+    return getCurrentStyle().id;
+  }
+
+  function setStyle(styleId) {
+    const found = availableStyles.find((s) => s.id === styleId);
+    if (!found) return false;
+    currentStyleId = found.id;
+    try {
+      localStorage.setItem(STORAGE_KEY, currentStyleId);
+    } catch (_) {}
+    document.body.dataset.cardStyle = currentStyleId;
+    window.dispatchEvent(new CustomEvent('tlmn:cardstylechange', { detail: found }));
+    return true;
+  }
+
+  function getCardImageUrl(cardId, styleObj) {
+    const style = styleObj || getCurrentStyle();
+    if (!style || !style.cards) return null;
+    const url = style.cards[cardId];
+    return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null;
+  }
+
+  // Helper also reused by Admin bulk uploader
+  function normalizeFilenameToCardId(filename) {
+    const base = String(filename || '')
+      .replace(/^.*[\\/]/, '')
+      .replace(/\.(png|jpg|jpeg|webp|svg)$/i, '')
+      .trim()
+      .toLowerCase();
+
+    if (base === 'back' || base === 'card_back' || base === 'mat_sau' || base === 'lung') {
+      return 'back';
+    }
+
+    const direct = base.match(/^(3|4|5|6|7|8|9|10|j|q|k|a|2)[_-](spades|clubs|diamonds|hearts)$/);
+    if (direct) return `${direct[1]}_${direct[2]}`;
+
+    const shortMap = { s: 'spades', c: 'clubs', d: 'diamonds', h: 'hearts', b: 'spades', t: 'clubs', r: 'diamonds' };
+    const shorthand = base.match(/^(3|4|5|6|7|8|9|10|j|q|k|a|2)(s|c|d|h|b|t|r)$/);
+    if (shorthand) return `${shorthand[1]}_${shortMap[shorthand[2]]}`;
+
+    return null;
+  }
+
+  function suitSvg(suitKey) {
+    switch (suitKey) {
+      case 'spades':
+        return `<svg viewBox="0 0 24 24" class="suit-svg" aria-hidden="true"><path d="M12 2.2C9.5 6.3 4.2 10.2 4.2 14.3c0 2.5 1.9 4.2 4.2 4.2 1.3 0 2.3-.6 3-1.5-.1 2-.8 3.6-2.4 4.6h6c-1.6-1-2.3-2.6-2.4-4.6.7.9 1.7 1.5 3 1.5 2.3 0 4.2-1.7 4.2-4.2 0-4.1-5.3-8-7.8-12.1z"/></svg>`;
+      case 'clubs':
+        return `<svg viewBox="0 0 24 24" class="suit-svg" aria-hidden="true"><circle cx="12" cy="7.3" r="4.1"/><circle cx="7.4" cy="13.2" r="3.9"/><circle cx="16.6" cy="13.2" r="3.9"/><path d="M11 13.5h2l.6 5.3c.2 1.2.8 2 1.9 2.6h-7c1.1-.6 1.7-1.4 1.9-2.6l.6-5.3z"/></svg>`;
+      case 'diamonds':
+        return `<svg viewBox="0 0 24 24" class="suit-svg" aria-hidden="true"><path d="M12 2.1L20.3 12 12 21.9 3.7 12 12 2.1z"/></svg>`;
+      case 'hearts':
+      default:
+        return `<svg viewBox="0 0 24 24" class="suit-svg" aria-hidden="true"><path d="M12 21.1C10.9 20 3.2 14.3 3.2 8.7 3.2 5.6 5.6 3.3 8.4 3.3c1.6 0 2.9.8 3.6 2 .7-1.2 2-2 3.6-2 2.8 0 5.2 2.3 5.2 5.4 0 5.6-7.7 11.3-8.8 12.4z"/></svg>`;
+    }
+  }
+
+  function centerEmblemHtml(card, styleId) {
+    const svg = suitSvg(card.suitKey);
+    if (card.rank === 12) {
+      return `
+        <div class="card-center card-center-heo">
+          <span class="heo-tag">HEO</span>
+          <div class="center-suit-main">${svg}</div>
+        </div>
+      `;
+    }
+    if (card.rank >= 8 && card.rank <= 10) {
+      const titles = { 8: 'BỒI', 9: 'ĐẦM', 10: 'GIÀ' };
+      return `
+        <div class="card-center card-center-court">
+          <div class="court-frame">
+            <span class="court-letter">${card.label}</span>
+            <div class="court-suit">${svg}</div>
+            <span class="court-title">${styleId === 'moonlit' ? 'TRĂNG' : titles[card.rank]}</span>
+          </div>
+        </div>
+      `;
+    }
+    if (card.rank === 11) {
+      return `
+        <div class="card-center card-center-ace">
+          <div class="ace-medallion">${svg}</div>
+        </div>
+      `;
+    }
+    return `
+      <div class="card-center card-center-num">
+        <div class="center-suit-main">${svg}</div>
+      </div>
+    `;
+  }
+
+  function createCardElement(card, options) {
+    const opts = Object.assign(
+      {
+        styleId: currentStyleId,
+        size: 'normal',
+        selected: false,
+        hinted: false,
+        disabled: false
+      },
+      options
+    );
+    const style = availableStyles.find((s) => s.id === opts.styleId) || getCurrentStyle();
+    const el = document.createElement('div');
+    const isRed = card.suit === 2 || card.suit === 3;
+    el.className = [
+      'playing-card',
+      style.themeClass,
+      `card-size-${opts.size}`,
+      isRed ? 'suit-red' : 'suit-black',
+      `suit-${card.suitKey}`,
+      card.rank === 12 ? 'is-heo' : '',
+      opts.selected ? 'selected' : '',
+      opts.hinted ? 'hinted' : '',
+      opts.disabled ? 'disabled' : ''
+    ]
+      .filter(Boolean)
+      .join(' ');
+    el.dataset.cardId = card.id;
+    el.setAttribute('aria-label', `${card.label} ${Rules.SUIT_NAMES_VI[card.suit]}`);
+
+    const cornerHtml = `
+      <div class="card-corner card-corner-tl">
+        <span class="corner-rank">${card.label}</span>
+        <span class="corner-suit">${suitSvg(card.suitKey)}</span>
+      </div>
+      <div class="card-corner card-corner-br">
+        <span class="corner-rank">${card.label}</span>
+        <span class="corner-suit">${suitSvg(card.suitKey)}</span>
+      </div>
+    `;
+
+    el.innerHTML = `<div class="card-face-fallback">${cornerHtml}${centerEmblemHtml(card, style.id)}</div>`;
+
+    const imgUrl = getCardImageUrl(card.id, style);
+    if (imgUrl) {
+      const img = document.createElement('img');
+      img.className = 'card-custom-img';
+      img.alt = `${card.label} ${Rules.SUIT_NAMES_VI[card.suit]}`;
+      img.draggable = false;
+      img.src = imgUrl;
+      img.addEventListener('error', () => {
+        img.remove();
+        el.classList.remove('has-custom-img');
+      });
+      img.addEventListener('load', () => {
+        el.classList.add('has-custom-img');
+      });
+      el.appendChild(img);
+    }
+
+    return el;
+  }
+
+  function createCardBackElement(options) {
+    const opts = Object.assign({ styleId: currentStyleId, size: 'mini' }, options);
+    const style = availableStyles.find((s) => s.id === opts.styleId) || getCurrentStyle();
+    const el = document.createElement('div');
+    el.className = ['playing-card', 'card-back', style.themeClass, `card-size-${opts.size}`].join(' ');
+    el.innerHTML = `
+      <div class="card-back-pattern">
+        <div class="card-back-inner">
+          <span class="card-back-motif">✦</span>
+        </div>
+      </div>
+    `;
+
+    const imgUrl = getCardImageUrl('back', style);
+    if (imgUrl) {
+      const img = document.createElement('img');
+      img.className = 'card-custom-img';
+      img.alt = 'Mặt sau lá bài';
+      img.draggable = false;
+      img.src = imgUrl;
+      img.addEventListener('error', () => img.remove());
+      el.appendChild(img);
+    }
+
+    return el;
+  }
+
+  if (typeof document !== 'undefined') {
+    document.body.dataset.cardStyle = currentStyleId;
+  }
+
+  root.TLMN.CardStyles = {
+    getStyles,
+    getCurrentStyle,
+    getCurrentStyleId,
+    setStyle,
+    applyAdminConfig,
+    createCardElement,
+    createCardBackElement,
+    normalizeFilenameToCardId,
+    suitSvg
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
