@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-25T06:59:14.978Z",
+  "updatedAt": "2026-12-25T08:29:00.327Z",
   "branding": {
     "title": "Tiến Lên Miền Nam",
     "subtitle": "Đánh bài giải trí bên ánh đèn sông nước & trăng rằm quê nhà",
@@ -58,7 +58,22 @@
         "k_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181941/tien-len-mien-nam/tien-hiep/k_spades_1798181939845.png",
         "q_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181603/tien-len-mien-nam/tien-hiep/q_spades_1798181602154.png",
         "j_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181703/tien-len-mien-nam/tien-hiep/j_spades_1798181701988.png",
-        "back": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181947/tien-len-mien-nam/tien-hiep/back_1798181946467.png"
+        "back": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181947/tien-len-mien-nam/tien-hiep/back_1798181946467.png",
+        "2_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798183132/tien-len-mien-nam/tien-hiep/2_hearts_1798183130002.png",
+        "a_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798183231/tien-len-mien-nam/tien-hiep/a_hearts_1798183228457.png",
+        "k_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798187323/tien-len-mien-nam/tien-hiep/k_hearts_1798187321992.png",
+        "q_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798184234/tien-len-mien-nam/tien-hiep/q_hearts_1798184233123.png",
+        "j_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798184346/tien-len-mien-nam/tien-hiep/j_hearts_1798184345240.png",
+        "k_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798184990/tien-len-mien-nam/tien-hiep/k_diamonds_1798184987689.png",
+        "2_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798185407/tien-len-mien-nam/tien-hiep/2_diamonds_1798185404550.png",
+        "a_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798185940/tien-len-mien-nam/tien-hiep/a_diamonds_1798185937368.png",
+        "q_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798186159/tien-len-mien-nam/tien-hiep/q_diamonds_1798186156067.png",
+        "j_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798186391/tien-len-mien-nam/tien-hiep/j_diamonds_1798186390623.png",
+        "2_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798186692/tien-len-mien-nam/tien-hiep/2_clubs_1798186691825.png",
+        "k_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798186834/tien-len-mien-nam/tien-hiep/k_clubs_1798186832666.png",
+        "a_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798186911/tien-len-mien-nam/tien-hiep/a_clubs_1798186910668.png",
+        "q_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798187106/tien-len-mien-nam/tien-hiep/q_clubs_1798187105381.png",
+        "j_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798187253/tien-len-mien-nam/tien-hiep/j_clubs_1798187252190.png"
       }
     }
   ]

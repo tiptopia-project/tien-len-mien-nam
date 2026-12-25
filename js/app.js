@@ -2,7 +2,6 @@
   'use strict';
 
   const Rules = window.TLMN.Rules;
-  const AI = window.TLMN.AI;
   const CardStyles = window.TLMN.CardStyles;
   const Audio = window.TLMN.Audio;
   const Atmosphere = window.TLMN.Atmosphere;
@@ -18,8 +17,6 @@
   let atmosphere = null;
   let roomState = null;
   let selectedIds = new Set();
-  let hintedIds = new Set();
-  let sortMode = 'value'; // 'value' | 'group'
   let lastEventTs = 0;
   let lastRenderedTableKey = '';
   let lastRenderedHandKey = '';
@@ -156,7 +153,6 @@
       } else {
         if (prevPhase !== 'playing' && state.phase === 'playing') {
           selectedIds.clear();
-          hintedIds.clear();
           lastRenderedTableKey = '';
           lastRenderedHandKey = '';
           closeModal('modalResults');
@@ -182,7 +178,6 @@
     onLeftRoom() {
       roomState = null;
       selectedIds.clear();
-      hintedIds.clear();
       lastRenderedTableKey = '';
       lastRenderedHandKey = '';
       closeModal('modalResults');
@@ -442,16 +437,11 @@
     if (seat.cardCount > 0) {
       const row = document.createElement('div');
       row.className = 'seat-cards-row';
-      const stack = document.createElement('div');
-      stack.className = 'seat-mini-stack';
-      const showCount = Math.min(seat.cardCount, 5);
-      for (let i = 0; i < showCount; i++) {
-        stack.appendChild(CardStyles.createCardBackElement({ size: 'mini' }));
-      }
+      const backCard = CardStyles.createCardBackElement({ size: 'seat' });
       const badge = document.createElement('span');
       badge.className = 'seat-count-badge';
       badge.textContent = `${seat.cardCount} lá`;
-      row.appendChild(stack);
+      row.appendChild(backCard);
       row.appendChild(badge);
       container.appendChild(row);
     }
@@ -476,7 +466,7 @@
 
   function getSortedHand(hand) {
     if (!hand) return [];
-    return sortMode === 'group' ? Rules.sortByGroup(hand) : Rules.sortByValue(hand);
+    return Rules.sortByValue(hand);
   }
 
   function renderHand(force) {
@@ -496,13 +486,12 @@
     }
 
     const styleId = CardStyles.getCurrentStyleId();
-    const handKey = `${styleId}|${sortMode}|${hand.map((c) => c.id).join(',')}`;
-    // Avoid rebuilding player hand DOM on pass/emote/turn changes (just sync selection/hint classes)
+    const handKey = `${styleId}|${hand.map((c) => c.id).join(',')}`;
+    // Avoid rebuilding player hand DOM on pass/emote/turn changes (just sync selection classes)
     if (!force && handKey === lastRenderedHandKey && wrap.children.length === hand.length) {
       wrap.querySelectorAll('.playing-card').forEach((el) => {
         const id = el.dataset.cardId;
         el.classList.toggle('selected', selectedIds.has(id));
-        el.classList.toggle('hinted', hintedIds.has(id));
       });
       return;
     }
@@ -524,8 +513,7 @@
     hand.forEach((card, idx) => {
       const el = CardStyles.createCardElement(card, {
         size: 'normal',
-        selected: selectedIds.has(card.id),
-        hinted: hintedIds.has(card.id)
+        selected: selectedIds.has(card.id)
       });
       el.style.zIndex = String(idx + 1);
 
@@ -536,7 +524,6 @@
         isDraggingSelect = true;
         dragSeenIds = new Set([card.id]);
         dragTargetState = !selectedIds.has(card.id);
-        hintedIds.clear();
         toggleCardSelection(card.id, dragTargetState);
       });
 
@@ -574,7 +561,6 @@
     document.querySelectorAll('#handCards .playing-card').forEach((el) => {
       const id = el.dataset.cardId;
       el.classList.toggle('selected', selectedIds.has(id));
-      el.classList.remove('hinted');
     });
     updateActionControls();
   }
@@ -592,12 +578,10 @@
     const reasonEl = $('playHintReason');
     const btnPlay = $('btnPlay');
     const btnPass = $('btnPass');
-    const btnHint = $('btnHint');
 
     if (!g || !me || roomState.phase !== 'playing') {
       btnPlay.disabled = true;
       btnPass.disabled = true;
-      btnHint.disabled = true;
       reasonEl.textContent = '';
       return;
     }
@@ -619,7 +603,6 @@
         : null;
 
     btnPass.disabled = !myTurn || !g.tableCombo;
-    btnHint.disabled = !myTurn && !canCutIn;
 
     if (myTurn) {
       if (selected.length === 0) {
@@ -997,36 +980,8 @@
       net.leaveRoom();
     });
 
-    $('btnSort').addEventListener('click', () => {
-      sortMode = sortMode === 'value' ? 'group' : 'value';
-      $('btnSort').textContent = sortMode === 'group' ? '⇅ Xếp giá trị' : '⇅ Xếp bộ';
-      Audio.sfxSelect();
-      renderHand();
-    });
-
-    $('btnHint').addEventListener('click', () => {
-      const me = getViewerSeat();
-      const g = roomState && roomState.game;
-      if (!me || !g) return;
-      const hint = AI.getHint(me.hand, g.tableCombo, {
-        mustInclude3S: g.mustInclude3S && isMyTurn(),
-        allowChop: roomState.rules.allowChop,
-        hasPassedRound: me.passed
-      });
-      if (!hint || hint.length === 0) {
-        showToast('Không có bài đủ lớn để đè — hãy Bỏ lượt!');
-        return;
-      }
-      selectedIds = new Set(hint.map((c) => c.id));
-      hintedIds = new Set(selectedIds);
-      Audio.sfxSelect();
-      renderHand();
-      updateActionControls();
-    });
-
     $('btnClearSel').addEventListener('click', () => {
       selectedIds.clear();
-      hintedIds.clear();
       renderHand();
       updateActionControls();
     });
@@ -1034,7 +989,6 @@
     $('btnPass').addEventListener('click', () => {
       Audio.unlock();
       selectedIds.clear();
-      hintedIds.clear();
       net.passTurn();
     });
 
@@ -1043,7 +997,6 @@
       const ids = Array.from(selectedIds);
       if (ids.length === 0) return;
       selectedIds.clear();
-      hintedIds.clear();
       net.playCards(ids);
     });
 
@@ -1116,10 +1069,6 @@
         if (!$('btnPlay').disabled) $('btnPlay').click();
       } else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
         if (!$('btnPass').disabled) $('btnPass').click();
-      } else if (e.key === 'h' || e.key === 'H') {
-        if (!$('btnHint').disabled) $('btnHint').click();
-      } else if (e.key === 's' || e.key === 'S') {
-        $('btnSort').click();
       }
     });
   }

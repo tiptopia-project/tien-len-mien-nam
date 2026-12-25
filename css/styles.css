@@ -830,10 +830,7 @@ code {
   max-height: 460px;
   border-radius: 190px;
   padding: 8px;
-  background: linear-gradient(155deg, rgba(164, 120, 62, 0.45) 0%, rgba(28, 48, 76, 0.48) 50%, rgba(16, 30, 52, 0.55) 100%);
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(210, 230, 255, 0.16) inset;
+  background: transparent;
 }
 
 .river-table-rim {
@@ -849,12 +846,8 @@ code {
   width: 100%;
   height: 100%;
   border-radius: 182px;
-  background:
-    radial-gradient(ellipse at 50% 42%, rgba(18, 52, 74, 0.52) 0%, rgba(7, 22, 42, 0.68) 62%, rgba(4, 12, 26, 0.8) 100%);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: transparent;
   border: 1px solid rgba(168, 210, 248, 0.16);
-  box-shadow: 0 0 60px rgba(0, 0, 0, 0.45) inset;
 }
 
 /* Opponent Seats */
@@ -959,17 +952,11 @@ code {
   gap: 6px;
 }
 
-.seat-mini-stack {
-  display: flex;
-  align-items: center;
-}
-
-.seat-mini-stack .playing-card {
-  margin-left: -26px;
-}
-
-.seat-mini-stack .playing-card:first-child {
-  margin-left: 0;
+.seat-cards-row .playing-card.card-size-seat {
+  --cw: 50px;
+  --ch: 72px;
+  border-radius: 7px;
+  cursor: default;
 }
 
 .seat-count-badge {
@@ -1640,6 +1627,11 @@ code {
   .seat-name {
     max-width: 68px;
     font-size: 11px;
+  }
+
+  .seat-cards-row .playing-card.card-size-seat {
+    --cw: 40px;
+    --ch: 58px;
   }
 
   .table-center {

@@ -8,11 +8,12 @@
   const $ = (id) => document.getElementById(id);
 
   // Initialize Firebase
-  if (!firebase.apps.length) {
-    firebase.initializeApp(SharedConfig.FIREBASE_CONFIG);
-  }
-  const auth = firebase.auth();
-  const db = firebase.firestore();
+  // App riêng cho Admin, không lưu phiên: mỗi lần mở/tải lại trang đều phải đăng nhập lại.
+  // Không ảnh hưởng phiên đăng nhập của trang game.
+  const adminApp = firebase.initializeApp(SharedConfig.FIREBASE_CONFIG, 'tlmn-admin');
+  const auth = adminApp.auth();
+  auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+  const db = adminApp.firestore();
   const configDocRef = db
     .collection(SharedConfig.FIRESTORE_DOC_PATH.collection)
     .doc(SharedConfig.FIRESTORE_DOC_PATH.docId);
@@ -249,13 +250,14 @@
   function renderTestStyleOptions() {
     const select = $('testStyleSelect');
     const current = select.value || config.defaultStyleId;
-    const styles = Object.entries(config.builtinStyles)
-      .map(([id, st]) => ({ id, name: st.name }))
-      .concat(config.customDecks);
+    // Chỉ xem thử bộ bài tự tạo, không liệt kê 3 bộ mặc định
+    const styles = config.customDecks;
     select.innerHTML = styles
       .map((s) => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.name)}</option>`)
       .join('');
-    select.value = styles.some((s) => s.id === current) ? current : styles[0].id;
+    if (styles.length) {
+      select.value = styles.some((s) => s.id === current) ? current : styles[0].id;
+    }
   }
 
   function renderTestHand() {
@@ -272,6 +274,10 @@
     const suit = $('testHandSelect').value;
     const wrap = $('testHandCards');
     wrap.innerHTML = '';
+    if (!styleId) {
+      wrap.textContent = 'Chưa có bộ bài tự tạo nào để xem thử.';
+      return;
+    }
     for (let rank = 0; rank < 13; rank++) {
       // Tay hỗn hợp: xoay vòng 4 chất, riêng heo là heo Cơ
       const s = suit === 'mix' ? (rank === 12 ? 3 : rank % 4) : Number(suit);
