@@ -462,3 +462,11 @@
   color: #f6b856;
   font-size: 14px;
 }
+
+/* Màn hình rộng: bài trên tay to hơn để nhìn rõ tranh */
+@media (min-width: 1100px) and (min-height: 700px) {
+  .hand-cards .playing-card {
+    --cw: 104px;
+    --ch: 150px;
+  }
+}

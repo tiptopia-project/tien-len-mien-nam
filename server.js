@@ -37,12 +37,6 @@ function saveGameConfig(nextCfg) {
   return merged;
 }
 
-function getPublicConfig(cfg) {
-  const copy = JSON.parse(JSON.stringify(cfg));
-  delete copy.adminEmails;
-  return copy;
-}
-
 async function verifyFirebaseIdToken(idToken) {
   if (!idToken) return null;
   const apiKey = SharedConfig.FIREBASE_CONFIG.apiKey;
@@ -64,10 +58,34 @@ async function verifyFirebaseIdToken(idToken) {
   };
 }
 
-function isEmailAllowedAdmin(email) {
-  const list = gameConfig.adminEmails || [];
-  if (list.length === 0) return true; // initial setup mode until admin configures whitelist
-  return list.includes(String(email || '').toLowerCase());
+// Gọi sau verifyFirebaseIdToken (token đã được Google xác nhận hợp lệ).
+function getSignInProvider(idToken) {
+  try {
+    const payload = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8'));
+    return (payload.firebase && payload.firebase.sign_in_provider) || '';
+  } catch (_) {
+    return '';
+  }
+}
+
+// Đọc thử ADMIN_CHECK_PATH bằng chính token của người dùng; Firestore Rules quyết định.
+// Được phép đọc thì Firestore trả 200 hoặc 404 (chưa có document). Lỗi khác là không có quyền.
+async function isAdminUser(user, idToken) {
+  if (!user.email || !user.emailVerified) return false;
+  if (getSignInProvider(idToken) !== 'google.com') return false;
+  const { projectId } = SharedConfig.FIREBASE_CONFIG;
+  const url =
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/` +
+    SharedConfig.ADMIN_CHECK_PATH;
+  try {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${idToken}` } });
+    if (res.ok) return true;
+    if (res.status !== 404) return false;
+    const body = await res.json();
+    return String((body.error && body.error.message) || '').startsWith('Document ');
+  } catch (_) {
+    return false;
+  }
 }
 
 function readJsonBody(req, limitBytes) {
@@ -977,10 +995,10 @@ function handleClientMessage(client, raw) {
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
-  // Public game configuration (no adminEmails leaked)
+  // Public game configuration
   if (urlPath === '/api/config' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
-    res.end(JSON.stringify(getPublicConfig(gameConfig)));
+    res.end(JSON.stringify(gameConfig));
     return;
   }
 
@@ -994,13 +1012,13 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ error: 'Chưa xác thực Firebase.' }));
       return;
     }
-    if (!isEmailAllowedAdmin(user.email)) {
+    if (!(await isAdminUser(user, token))) {
       res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: 'Tài khoản này không có quyền Admin.' }));
       return;
     }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
-    res.end(JSON.stringify({ config: gameConfig, user }));
+    res.end(JSON.stringify({ config: gameConfig }));
     return;
   }
 
@@ -1015,14 +1033,13 @@ const server = http.createServer(async (req, res) => {
         res.end(JSON.stringify({ error: 'Chưa đăng nhập Firebase hoặc phiên đã hết hạn.' }));
         return;
       }
-      if (!isEmailAllowedAdmin(user.email)) {
+      if (!(await isAdminUser(user, token))) {
         res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ error: `Email "${user.email}" không nằm trong danh sách Admin.` }));
+        res.end(JSON.stringify({ error: 'Tài khoản này không có quyền Admin.' }));
         return;
       }
       const body = await readJsonBody(req);
       body.updatedAt = new Date().toISOString();
-      body.updatedBy = user.email;
       const saved = saveGameConfig(body);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ ok: true, config: saved }));
@@ -1047,12 +1064,25 @@ const server = http.createServer(async (req, res) => {
     });
     return;
   }
-  let safePath = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, '');
-  if (safePath === '/' || safePath === '\\') safePath = '/index.html';
-  if (safePath === '/admin' || safePath === '\\admin' || safePath === '/admin/') safePath = '/admin.html';
-  const filePath = path.join(ROOT_DIR, safePath);
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(urlPath);
+  } catch (_) {
+    res.writeHead(400);
+    res.end('Bad request');
+    return;
+  }
+  if (decodedPath === '/') decodedPath = '/index.html';
+  if (decodedPath === '/admin' || decodedPath === '/admin/') decodedPath = '/admin.html';
+  const filePath = path.join(ROOT_DIR, decodedPath);
 
-  if (!filePath.startsWith(ROOT_DIR)) {
+  // Chỉ phục vụ file giao diện; chặn data/, .git/, server.js...
+  const parts = path.relative(ROOT_DIR, filePath).split(path.sep);
+  const isPublic =
+    !parts.some((p) => p.startsWith('.')) &&
+    (['css', 'js', 'assets'].includes(parts[0]) ||
+      (parts.length === 1 && ['index.html', 'admin.html'].includes(parts[0])));
+  if (!isPublic) {
     res.writeHead(403);
     res.end('Forbidden');
     return;

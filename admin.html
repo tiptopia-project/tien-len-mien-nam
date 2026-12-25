@@ -32,26 +32,15 @@
       <span class="field-label">BẢNG ĐIỀU KHIỂN QUẢN TRỊ</span>
       <h1>Tiến Lên Miền Nam</h1>
       <p class="muted-text" style="margin-bottom: 18px;">
-        Đăng nhập bằng tài khoản <strong>Firebase Auth</strong> để quản lý bộ bài Cloudinary và thiết lập game.
+        Đăng nhập bằng tài khoản <strong>Google</strong> được cấp quyền để quản lý bộ bài Cloudinary và thiết lập game.
       </p>
 
       <div id="loginErrorBox" class="admin-error-box hidden"></div>
 
-      <form id="loginForm">
-        <div class="admin-form-group">
-          <label for="loginEmail" class="field-label">Email Admin</label>
-          <input id="loginEmail" class="admin-input" type="email" placeholder="admin@example.com" required autocomplete="email" />
-        </div>
-        <div class="admin-form-group">
-          <label for="loginPassword" class="field-label">Mật khẩu</label>
-          <input id="loginPassword" class="admin-input" type="password" placeholder="••••••••" required autocomplete="current-password" />
-        </div>
-        <div class="admin-login-actions">
-          <button id="btnEmailLogin" class="btn btn-gold" type="submit">Đăng nhập Email</button>
-          <button id="btnGoogleLogin" class="btn btn-moon" type="button">🔑 Đăng nhập với Google</button>
-          <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none; margin-top:4px;">← Quay lại Game</a>
-        </div>
-      </form>
+      <div class="admin-login-actions">
+        <button id="btnGoogleLogin" class="btn btn-gold" type="button">🔑 Đăng nhập với Google</button>
+        <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none; margin-top:4px;">← Quay lại Game</a>
+      </div>
     </div>
   </section>
 
@@ -89,6 +78,26 @@
           </div>
         </div>
         <div id="builtinStylesGrid" class="admin-grid-3"></div>
+      </section>
+
+      <section class="admin-section glass-panel">
+        <span class="field-label">TEST BÀI</span>
+        <h3>Xem thử 13 lá trên tay</h3>
+        <p class="muted-text">Hiện cả thay đổi chưa lưu. Bấm vào lá bài để thử trạng thái được chọn.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
+          <select id="testStyleSelect" class="admin-select" style="width:auto;" aria-label="Bộ bài"></select>
+          <select id="testHandSelect" class="admin-select" style="width:auto;" aria-label="Tay bài">
+            <option value="mix">3 → 2, đủ 4 chất</option>
+            <option value="0">13 lá Bích</option>
+            <option value="1">13 lá Chuồn</option>
+            <option value="2">13 lá Rô</option>
+            <option value="3">13 lá Cơ</option>
+          </select>
+          <button id="btnTestHand" class="btn btn-gold btn-sm" type="button">🃏 Xem thử</button>
+        </div>
+        <div style="overflow-x:auto; padding:22px 0 8px;">
+          <div id="testHandCards" class="hand-cards" style="width:max-content; max-width:none; margin:0 auto;"></div>
+        </div>
       </section>
 
       <!-- Custom illustrated decks -->
@@ -251,18 +260,13 @@
         <div class="admin-section-head">
           <div>
             <span class="field-label">PHÂN QUYỀN</span>
-            <h3>Danh sách Email Admin được phép</h3>
+            <h3>Tài khoản Admin &amp; sao lưu cấu hình</h3>
             <p class="muted-text">
-              Nếu để trống, mọi tài khoản Firebase đăng nhập thành công đều có thể chỉnh sửa (phù hợp lúc thiết lập lần đầu). Khuyên điền email của bạn để khóa quyền!
+              Chỉ đăng nhập Google. Thêm hoặc bớt Admin trong Firebase Console → Firestore → Rules.
             </p>
           </div>
         </div>
-        <div class="admin-form-group">
-          <label class="field-label" for="cfgAdminEmails">Mỗi dòng 1 email Admin</label>
-          <textarea id="cfgAdminEmails" class="admin-textarea" placeholder="ban@gmail.com"></textarea>
-        </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="btnAddMyEmail" class="btn btn-outline btn-sm" type="button">+ Thêm email hiện tại của tôi</button>
           <button id="btnExportJson" class="btn btn-ghost btn-sm" type="button">⬇ Xuất file cấu hình JSON</button>
           <label class="btn btn-ghost btn-sm file-btn">
             ⬆ Nhập JSON
@@ -275,21 +279,28 @@
         <div class="admin-section-head">
           <div>
             <span class="field-label">FIREBASE PROJECT: eng-vocab-website</span>
-            <h3>Gợi ý Firestore Security Rules</h3>
-            <p class="muted-text">Dán vào Firebase Console → Firestore Database → Rules để chỉ email Admin mới được ghi cấu hình game:</p>
+            <h3>Firestore Security Rules</h3>
+            <p class="muted-text">Chèn đoạn này vào bên trong <code>match /databases/{database}/documents</code> ở Firebase Console → Firestore → Rules (giữ nguyên rules đang có):</p>
           </div>
           <button id="btnCopyRules" class="btn btn-moon btn-sm" type="button">Chép Rules</button>
         </div>
-        <pre id="firestoreRulesSnippet" class="code-block">rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /tlmn_config/{docId} {
-      allow read: if true;
-      allow write: if request.auth != null
-                   &amp;&amp; request.auth.token.email in ["EMAIL_ADMIN_CUA_BAN@gmail.com"];
-    }
-  }
-}</pre>
+        <pre id="firestoreRulesSnippet" class="code-block">function isTlmnAdmin() {
+  return request.auth != null
+    &amp;&amp; request.auth.token.firebase.sign_in_provider == 'google.com'
+    &amp;&amp; request.auth.token.email_verified == true
+    &amp;&amp; request.auth.token.email == 'EMAIL_ADMIN';
+}
+
+match /tlmn_admin_check/{id} {
+  allow get: if isTlmnAdmin();
+}
+
+match /tlmn_config/{id} {
+  allow read: if true;
+  allow write: if isTlmnAdmin();
+}
+
+// Rule chung match /{col}/... (nếu có) phải loại trừ tlmn_config và tlmn_admin_check</pre>
       </section>
 
       <section class="admin-section glass-panel">

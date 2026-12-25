@@ -56,14 +56,6 @@
   function translateAuthError(err) {
     const code = (err && err.code) || '';
     switch (code) {
-      case 'auth/invalid-credential':
-      case 'auth/wrong-password':
-      case 'auth/user-not-found':
-        return 'Email hoặc mật khẩu chưa đúng.';
-      case 'auth/invalid-email':
-        return 'Định dạng email không hợp lệ.';
-      case 'auth/too-many-requests':
-        return 'Bạn thử quá nhiều lần. Vui lòng đợi ít phút.';
       case 'auth/popup-closed-by-user':
         return 'Bạn đã đóng cửa sổ đăng nhập Google.';
       case 'auth/operation-not-allowed':
@@ -117,6 +109,19 @@
   // =========================================================
   // Load & Save Config (Firestore + Node server.js)
   // =========================================================
+  async function checkAdmin(user) {
+    const providerId = (await user.getIdTokenResult()).signInProvider;
+    if (providerId !== 'google.com' || !user.email || !user.emailVerified) return false;
+    try {
+      // Đọc được (kể cả khi document không tồn tại) nghĩa là Rules công nhận Admin
+      await db.doc(SharedConfig.ADMIN_CHECK_PATH).get({ source: 'server' });
+      return true;
+    } catch (err) {
+      if (err.code === 'permission-denied') return false;
+      throw err;
+    }
+  }
+
   async function loadConfigFromSources() {
     let loadedServer = null;
     let loadedFirestore = null;
@@ -163,15 +168,6 @@
       config = SharedConfig.cloneDefaults();
     }
 
-    // Check client-side email whitelist hint
-    if (
-      config.adminEmails.length > 0 &&
-      currentUser &&
-      !config.adminEmails.includes((currentUser.email || '').toLowerCase())
-    ) {
-      showToast(`Cảnh báo: ${currentUser.email} chưa nằm trong danh sách Admin.`, 'error');
-    }
-
     if (!activeDeckId && config.customDecks.length > 0) {
       activeDeckId = config.customDecks[0].id;
     }
@@ -183,7 +179,6 @@
     if (!currentUser) return;
     collectSettingsFromForm();
     config.updatedAt = new Date().toISOString();
-    config.updatedBy = currentUser.email || currentUser.uid;
     const payload = SharedConfig.mergeConfig(config);
 
     const btn = $('btnSaveAll');
@@ -198,8 +193,7 @@
     try {
       await configDocRef.set({
         payloadJson: JSON.stringify(payload),
-        updatedAt: payload.updatedAt,
-        updatedBy: payload.updatedBy
+        updatedAt: payload.updatedAt
       });
       savedFs = true;
     } catch (err) {
@@ -240,7 +234,7 @@
       if (errors.length > 0) {
         $('saveStatusDetails').innerHTML = `Lần lưu gần nhất thành công (${where}), nhưng có cảnh báo: <code>${errors.join(' | ')}</code>`;
       } else {
-        $('saveStatusDetails').innerHTML = `Đã đồng bộ thành công lên <strong>${where}</strong> lúc <code>${new Date(payload.updatedAt).toLocaleString('vi-VN')}</code> bởi <code>${payload.updatedBy}</code>.`;
+        $('saveStatusDetails').innerHTML = `Đã đồng bộ thành công lên <strong>${where}</strong> lúc <code>${new Date(payload.updatedAt).toLocaleString('vi-VN')}</code>.`;
       }
       renderAll();
     } else {
@@ -251,12 +245,48 @@
   // =========================================================
   // RENDERING
   // =========================================================
+  // Test bài: xem thử 13 lá xếp sẵn bằng đúng hàm vẽ bài của game
+  function renderTestStyleOptions() {
+    const select = $('testStyleSelect');
+    const current = select.value || config.defaultStyleId;
+    const styles = Object.entries(config.builtinStyles)
+      .map(([id, st]) => ({ id, name: st.name }))
+      .concat(config.customDecks);
+    select.innerHTML = styles
+      .map((s) => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.name)}</option>`)
+      .join('');
+    select.value = styles.some((s) => s.id === current) ? current : styles[0].id;
+  }
+
+  function renderTestHand() {
+    renderTestStyleOptions();
+    // Bật tạm mọi bộ (kể cả bộ đang ẩn) để xem thử, không đổi cấu hình thật
+    const preview = SharedConfig.mergeConfig(JSON.parse(JSON.stringify(config)));
+    Object.values(preview.builtinStyles).forEach((s) => (s.enabled = true));
+    preview.customDecks.forEach((d) => (d.enabled = true));
+    const pageStyle = document.body.dataset.cardStyle;
+    CardStyles.applyAdminConfig(preview);
+    document.body.dataset.cardStyle = pageStyle;
+
+    const styleId = $('testStyleSelect').value;
+    const suit = $('testHandSelect').value;
+    const wrap = $('testHandCards');
+    wrap.innerHTML = '';
+    for (let rank = 0; rank < 13; rank++) {
+      // Tay hỗn hợp: xoay vòng 4 chất, riêng heo là heo Cơ
+      const s = suit === 'mix' ? (rank === 12 ? 3 : rank % 4) : Number(suit);
+      const el = CardStyles.createCardElement(Rules.createCard(rank, s), { styleId });
+      el.addEventListener('click', () => el.classList.toggle('selected'));
+      wrap.appendChild(el);
+    }
+  }
+
   function renderAll() {
+    renderTestStyleOptions();
     renderBuiltinStyles();
     renderCustomDecksList();
     renderDeckEditor();
     populateSettingsForm();
-    updateRulesSnippet();
   }
 
   function renderBuiltinStyles() {
@@ -514,7 +544,6 @@
     $('cfgAllowEmotes').checked = config.defaultRules.allowEmotes !== false;
     $('cfgDifficulty').value = config.defaultRules.difficulty || 'medium';
     $('cfgBotNames').value = (config.botNames || []).join('\n');
-    $('cfgAdminEmails').value = (config.adminEmails || []).join('\n');
   }
 
   function collectSettingsFromForm() {
@@ -535,28 +564,6 @@
       .map((s) => s.trim())
       .filter(Boolean);
     if (names.length > 0) config.botNames = names;
-
-    config.adminEmails = $('cfgAdminEmails')
-      .value.split('\n')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-  }
-
-  function updateRulesSnippet() {
-    const emails = (config.adminEmails && config.adminEmails.length > 0)
-      ? config.adminEmails
-      : [currentUser && currentUser.email ? currentUser.email : 'EMAIL_ADMIN_CUA_BAN@gmail.com'];
-    const arrLiteral = JSON.stringify(emails);
-    $('firestoreRulesSnippet').textContent = `rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /${SharedConfig.FIRESTORE_DOC_PATH.collection}/{docId} {
-      allow read: if true;
-      allow write: if request.auth != null
-                   && request.auth.token.email in ${arrLiteral};
-    }
-  }
-}`;
   }
 
   function escapeHtml(s) {
@@ -571,29 +578,11 @@ service cloud.firestore {
   // Event Wiring
   // =========================================================
   function bindEvents() {
-    // Login form
-    $('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      showLoginError('');
-      const email = $('loginEmail').value.trim();
-      const pw = $('loginPassword').value;
-      const btn = $('btnEmailLogin');
-      btn.disabled = true;
-      btn.textContent = 'Đang đăng nhập...';
-      try {
-        await auth.signInWithEmailAndPassword(email, pw);
-      } catch (err) {
-        showLoginError(translateAuthError(err));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Đăng nhập Email';
-      }
-    });
-
     $('btnGoogleLogin').addEventListener('click', async () => {
       showLoginError('');
       try {
         const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
         await auth.signInWithPopup(provider);
       } catch (err) {
         showLoginError(translateAuthError(err));
@@ -603,6 +592,11 @@ service cloud.firestore {
     $('btnLogout').addEventListener('click', async () => {
       await auth.signOut();
     });
+
+    // Test bài
+    $('btnTestHand').addEventListener('click', renderTestHand);
+    $('testStyleSelect').addEventListener('change', renderTestHand);
+    $('testHandSelect').addEventListener('change', renderTestHand);
 
     // Save all
     $('btnSaveAll').addEventListener('click', saveAllConfig);
@@ -787,34 +781,13 @@ service cloud.firestore {
       'cfgAllowCreateRoom',
       'cfgAllowEmotes',
       'cfgDifficulty',
-      'cfgBotNames',
-      'cfgAdminEmails'
+      'cfgBotNames'
     ].forEach((id) => {
-      $(id).addEventListener('input', () => {
-        markDirty(true);
-        if (id === 'cfgAdminEmails') {
-          config.adminEmails = $('cfgAdminEmails').value.split('\n').map((s) => s.trim().toLowerCase()).filter(Boolean);
-          updateRulesSnippet();
-        }
-      });
+      $(id).addEventListener('input', () => markDirty(true));
       $(id).addEventListener('change', () => markDirty(true));
     });
 
     // Security tab helpers
-    $('btnAddMyEmail').addEventListener('click', () => {
-      if (!currentUser || !currentUser.email) return;
-      const list = $('cfgAdminEmails').value.split('\n').map((s) => s.trim().toLowerCase()).filter(Boolean);
-      const my = currentUser.email.toLowerCase();
-      if (!list.includes(my)) {
-        list.push(my);
-        $('cfgAdminEmails').value = list.join('\n');
-        config.adminEmails = list;
-        updateRulesSnippet();
-        markDirty(true);
-        showToast(`Đã thêm ${my} vào danh sách Admin.`, 'ok');
-      }
-    });
-
     $('btnCopyRules').addEventListener('click', () => {
       const txt = $('firestoreRulesSnippet').textContent;
       navigator.clipboard?.writeText(txt).then(
@@ -858,17 +831,36 @@ service cloud.firestore {
     });
   }
 
-  // Auth listener
+  // Auth listener: chỉ mở dashboard sau khi xác nhận đúng tài khoản Admin
+  function showLoginView() {
+    $('adminLoginView').classList.remove('hidden');
+    $('adminDashboardView').classList.add('hidden');
+  }
+
   auth.onAuthStateChanged(async (user) => {
-    currentUser = user;
-    if (!user) {
-      $('adminLoginView').classList.remove('hidden');
-      $('adminDashboardView').classList.add('hidden');
+    currentUser = null;
+    showLoginView();
+    if (!user) return;
+
+    let allowed = false;
+    let failure = 'Tài khoản này không có quyền Admin.';
+    try {
+      allowed = await checkAdmin(user);
+    } catch (err) {
+      failure = `Không kiểm tra được quyền Admin: ${err.message}`;
+    }
+    if (auth.currentUser !== user) return;
+    if (!allowed) {
+      showLoginError(failure);
+      await auth.signOut();
       return;
     }
+
+    currentUser = user;
+    showLoginError('');
     $('adminLoginView').classList.add('hidden');
     $('adminDashboardView').classList.remove('hidden');
-    $('adminUserLabel').textContent = `Đăng nhập: ${user.email || user.displayName || user.uid}`;
+    $('adminUserLabel').textContent = `Đăng nhập: ${user.displayName || 'Admin'}`;
     await loadConfigFromSources();
   });
 

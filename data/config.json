@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-25T06:59:14.978Z",
+  "branding": {
+    "title": "Tiến Lên Miền Nam",
+    "subtitle": "Đánh bài giải trí bên ánh đèn sông nước & trăng rằm quê nhà",
+    "crestLabel": "ĐÊM TRĂNG SÔNG NƯỚC MIỀN TÂY",
+    "announcement": ""
+  },
+  "defaultRules": {
+    "allowChop": true,
+    "allowInstantWin": true,
+    "require3SFirstGame": true,
+    "difficulty": "medium",
+    "allowCreateRoom": true,
+    "allowEmotes": true
+  },
+  "botNames": [
+    "Út Miền Tây",
+    "Hai Lúa",
+    "Tư Bến Tre",
+    "Ba Cần Thơ",
+    "Năm Vĩnh Long",
+    "Sáu Đồng Tháp"
+  ],
+  "defaultStyleId": "classic",
+  "builtinStyles": {
+    "classic": {
+      "enabled": true,
+      "name": "Cổ Điển",
+      "subtitle": "Mặt bài trắng ngà truyền thống, rõ nét",
+      "badge": "Mặc định"
+    },
+    "moonlit": {
+      "enabled": true,
+      "name": "Đêm Trăng",
+      "subtitle": "Xanh đêm ánh bạc & vàng đèn dầu miền Tây",
+      "badge": "Hợp cảnh"
+    },
+    "bamboo": {
+      "enabled": true,
+      "name": "Giấy Dó",
+      "subtitle": "Sắc giấy cổ truyền, mực tàu & son đỏ",
+      "badge": "Dân gian"
+    }
+  },
+  "customDecks": [
+    {
+      "id": "tien-hiep",
+      "name": "Tiên Hiệp",
+      "subtitle": "Bộ bài minh họa",
+      "badge": "Minh họa",
+      "enabled": true,
+      "themeClass": "card-style-custom",
+      "cards": {
+        "a_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181188/tien-len-mien-nam/tien-hiep/a_spades_1798181184916.png",
+        "2_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181062/tien-len-mien-nam/tien-hiep/2_spades_1798181060002.png",
+        "k_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181941/tien-len-mien-nam/tien-hiep/k_spades_1798181939845.png",
+        "q_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181603/tien-len-mien-nam/tien-hiep/q_spades_1798181602154.png",
+        "j_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181703/tien-len-mien-nam/tien-hiep/j_spades_1798181701988.png",
+        "back": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798181947/tien-len-mien-nam/tien-hiep/back_1798181946467.png"
+      }
+    }
+  ]
+}

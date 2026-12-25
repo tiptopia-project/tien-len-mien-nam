@@ -30,10 +30,13 @@
     docId: 'game_settings'
   };
 
+  // Đường dẫn dùng để kiểm tra quyền Admin: Firestore Rules chỉ cho Admin đọc.
+  // Không cần tạo collection hay document này; email Admin chỉ nằm trong Rules.
+  const ADMIN_CHECK_PATH = 'tlmn_admin_check/ping';
+
   const DEFAULT_GAME_CONFIG = {
     version: 1,
     updatedAt: null,
-    updatedBy: null,
     branding: {
       title: 'Tiến Lên Miền Nam',
       subtitle: 'Đánh bài giải trí bên ánh đèn sông nước & trăng rằm quê nhà',
@@ -57,10 +60,7 @@
     },
     // Admin-created illustrated decks backed by Cloudinary URLs:
     // [{ id, name, subtitle, badge, enabled, themeClass, cards: { '3_spades': 'https://res.cloudinary.com/...', 'back': '...' } }]
-    customDecks: [],
-    // Optional whitelist of admin emails. If empty, any authenticated Firebase user is allowed during initial setup
-    // (you can lock it down right inside the Admin page & Firestore Security Rules).
-    adminEmails: []
+    customDecks: []
   };
 
   function cloneDefaults() {
@@ -72,7 +72,6 @@
     if (!partial || typeof partial !== 'object') return base;
     if (partial.version) base.version = partial.version;
     if (partial.updatedAt) base.updatedAt = partial.updatedAt;
-    if (partial.updatedBy) base.updatedBy = partial.updatedBy;
     if (partial.branding && typeof partial.branding === 'object') {
       base.branding = Object.assign(base.branding, partial.branding);
     }
@@ -107,11 +106,6 @@
           cards: d.cards && typeof d.cards === 'object' ? Object.assign({}, d.cards) : {}
         }));
     }
-    if (Array.isArray(partial.adminEmails)) {
-      base.adminEmails = partial.adminEmails
-        .map((e) => String(e).trim().toLowerCase())
-        .filter(Boolean);
-    }
     return base;
   }
 
@@ -119,6 +113,7 @@
     FIREBASE_CONFIG,
     CLOUDINARY_CONFIG,
     FIRESTORE_DOC_PATH,
+    ADMIN_CHECK_PATH,
     DEFAULT_GAME_CONFIG,
     cloneDefaults,
     mergeConfig

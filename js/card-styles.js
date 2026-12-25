@@ -147,7 +147,12 @@
     const style = styleObj || getCurrentStyle();
     if (!style || !style.cards) return null;
     const url = style.cards[cardId];
-    return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null;
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
+    // Cloudinary thu nhỏ sẵn và làm nét, đẹp hơn để trình duyệt tự thu ảnh gốc
+    return url.replace(
+      /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)/,
+      '$1c_fill,w_208,h_300,q_auto:best,e_sharpen:60/'
+    );
   }
 
   // Helper also reused by Admin bulk uploader
