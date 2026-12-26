@@ -561,9 +561,6 @@
   }
 
   function populateSettingsForm() {
-    $('cfgTitle').value = config.branding.title || '';
-    $('cfgCrest').value = config.branding.crestLabel || '';
-    $('cfgSubtitle').value = config.branding.subtitle || '';
     $('cfgAnnouncement').value = config.branding.announcement || '';
 
     $('cfgAllowChop').checked = config.defaultRules.allowChop !== false;
@@ -575,9 +572,6 @@
   }
 
   function collectSettingsFromForm() {
-    config.branding.title = $('cfgTitle').value.trim() || 'Tiến Lên Miền Nam';
-    config.branding.crestLabel = $('cfgCrest').value.trim() || 'ĐÊM TRĂNG SÔNG NƯỚC MIỀN TÂY';
-    config.branding.subtitle = $('cfgSubtitle').value.trim();
     config.branding.announcement = $('cfgAnnouncement').value.trim();
 
     config.defaultRules.allowChop = $('cfgAllowChop').checked;
@@ -798,9 +792,6 @@
 
     // Settings dirty tracking
     [
-      'cfgTitle',
-      'cfgCrest',
-      'cfgSubtitle',
       'cfgAnnouncement',
       'cfgAllowChop',
       'cfgAllowInstantWin',

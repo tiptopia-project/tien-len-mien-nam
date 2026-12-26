@@ -38,9 +38,6 @@
     version: 1,
     updatedAt: null,
     branding: {
-      title: 'Tiến Lên Miền Nam',
-      subtitle: 'Đánh bài giải trí bên ánh đèn sông nước & trăng rằm quê nhà',
-      crestLabel: 'ĐÊM TRĂNG SÔNG NƯỚC MIỀN TÂY',
       announcement: ''
     },
     defaultRules: {

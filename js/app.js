@@ -757,16 +757,6 @@
 
     // Branding
     if (activeGameConfig.branding) {
-      if (activeGameConfig.branding.title && $('heroTitle')) {
-        $('heroTitle').textContent = activeGameConfig.branding.title;
-        document.title = `${activeGameConfig.branding.title} — Đêm Trăng Sông Nước Miền Tây`;
-      }
-      if (activeGameConfig.branding.subtitle && $('heroSubtitle')) {
-        $('heroSubtitle').textContent = activeGameConfig.branding.subtitle;
-      }
-      if (activeGameConfig.branding.crestLabel && $('heroCrestLabel')) {
-        $('heroCrestLabel').textContent = activeGameConfig.branding.crestLabel;
-      }
       const ann = $('heroAnnouncement');
       if (ann) {
         if (activeGameConfig.branding.announcement) {
