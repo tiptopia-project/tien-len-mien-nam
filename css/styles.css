@@ -1543,3 +1543,118 @@ code {
     margin-left: var(--card-overlap-mobile, -34px);
   }
 }
+
+/* Màn hình chính gọn cho điện thoại */
+.view-home .home-hero { margin: max(12px, env(safe-area-inset-top)) 0 12px; }
+.view-home .hero-logo img { width: min(210px, 54vw, 30vh); }
+.view-home .home-card { padding: 16px 14px; }
+.view-home .profile-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr);
+  gap: 8px;
+  align-items: end;
+}
+.view-home .home-primary-actions { grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.view-home .home-primary-actions .btn-lg {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: 58px;
+  padding: 4px;
+  text-align: center;
+}
+.view-home .home-primary-actions .btn-icon { font-size: 18px; }
+.view-home .home-primary-actions strong { font-size: 12px; white-space: nowrap; }
+.view-home .name-input-wrap input { height: 40px; padding: 0 10px; }
+
+/* Sấm sét khi đánh quân 2 */
+.fx-thunder {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  animation: fxFlash 0.9s ease-out forwards;
+}
+.fx-thunder svg { width: 100%; height: 100%; }
+.fx-thunder polyline {
+  fill: none;
+  stroke: #f2f8ff;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 8px var(--bolt)) drop-shadow(0 0 18px var(--bolt));
+}
+@keyframes fxFlash {
+  0%, 24% { background: rgba(var(--flash), 0.55); opacity: 1; }
+  12% { background: transparent; opacity: 0.2; }
+  45% { background: rgba(var(--flash), 0.18); opacity: 1; }
+  100% { background: transparent; opacity: 0; }
+}
+
+/* Dòng điện chạy quanh quân 2 */
+.fx-electric {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px var(--bolt)) drop-shadow(0 0 7px var(--bolt));
+}
+.fx-electric path {
+  fill: none;
+  stroke: var(--bolt);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.fx-electric path.core { stroke: #fff; stroke-width: 1.4; }
+
+
+/* Tia điện chạy quanh viền: chỉ dành cho quân 2 */
+.fx-electric path { stroke-dasharray: 22 28; animation: fxRun 1.2s linear infinite; }
+@keyframes fxRun { to { stroke-dashoffset: -100; } }
+
+/* Ánh trắng lướt như phản quang trên lá bài kim loại */
+.fx-sweep {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 6;
+  pointer-events: none;
+}
+.fx-sweep::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 80px;
+  height: 140%;
+  /* bóng mờ rộng, vạch chói ở giữa, vạch phụ mảnh đi sau */
+  background: linear-gradient(90deg,
+    transparent 0%, rgba(150, 165, 185, 0.3) 22%, rgba(255, 255, 255, 0.15) 32%,
+    rgba(255, 255, 255, 0.75) 37%, rgba(255, 255, 255, 0.15) 42%,
+    rgba(255, 255, 255, 0.98) 58%, rgba(255, 255, 255, 0.2) 72%,
+    rgba(150, 165, 185, 0.3) 82%, transparent 100%);
+  filter: blur(1px);
+  animation: fxSweep 1.2s cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+@keyframes fxSweep {
+  from { transform: translateX(var(--from)) skewX(-18deg); }
+  to { transform: translateX(var(--to)) skewX(-18deg); }
+}
+
+/* Nút Tạo bàn chơi nền xanh lá */
+.view-home #btnCreateRoom {
+  background: linear-gradient(135deg, #35b86b, #17804a);
+  border-color: #5fd990;
+  color: #fff;
+}
+
+/* Nút chính màn hình chủ viết hoa; nút trong ván viền màu */
+.view-home .home-primary-actions strong { text-transform: uppercase; font-size: 11.5px; }
+/* Cùng kiểu với nút Rời bàn, khác màu viền */
+#btnPass, #btnPlay { justify-content: center; min-width: 104px; padding: 10px 20px; font-size: 13.5px; border-width: 1.5px; }
+#btnPass { border-color: #ff5a5f; }
+#btnPlay { border-color: #3b9bff; }
+#btnPass:disabled, #btnPlay:disabled { opacity: 0.42; cursor: not-allowed; }
+

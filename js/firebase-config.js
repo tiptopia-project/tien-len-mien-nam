@@ -51,8 +51,7 @@
     defaultStyleId: '',
     builtinStyles: {
       classic: { enabled: true, name: 'Cổ Điển', subtitle: 'Mặt bài trắng ngà truyền thống, rõ nét', badge: 'Mặc định' },
-      moonlit: { enabled: true, name: 'Đêm Trăng', subtitle: 'Xanh đêm ánh bạc & vàng đèn dầu miền Tây', badge: 'Hợp cảnh' },
-      bamboo: { enabled: true, name: 'Giấy Dó', subtitle: 'Sắc giấy cổ truyền, mực tàu & son đỏ', badge: 'Dân gian' }
+      moonlit: { enabled: true, name: 'Đêm Trăng', subtitle: 'Xanh đêm ánh bạc & vàng đèn dầu miền Tây', badge: 'Hợp cảnh' }
     },
     // Admin-created illustrated decks backed by Cloudinary URLs:
     // [{ id, name, subtitle, badge, enabled, themeClass, cards: { '3_spades': 'https://res.cloudinary.com/...', 'back': '...' } }]
@@ -96,9 +95,13 @@
           subtitle: String(d.subtitle || 'Bộ bài minh họa').slice(0, 80),
           badge: String(d.badge || 'Minh họa').slice(0, 18),
           enabled: d.enabled !== false,
-          themeClass: ['card-style-custom', 'card-style-classic', 'card-style-moonlit', 'card-style-bamboo'].includes(d.themeClass)
+          themeClass: ['card-style-custom', 'card-style-classic', 'card-style-moonlit'].includes(d.themeClass)
             ? d.themeClass
             : 'card-style-custom',
+          // Chưa chọn: giữ ảnh nền riêng nếu bộ đã tải lên, không thì dùng Cổ Điển
+          numberStyle: ['own', 'classic', 'moonlit'].includes(d.numberStyle)
+            ? d.numberStyle
+            : Object.keys(d.cards || {}).some((k) => k.startsWith('num_')) ? 'own' : 'classic',
           cards: d.cards && typeof d.cards === 'object' ? Object.assign({}, d.cards) : {}
         }));
     }

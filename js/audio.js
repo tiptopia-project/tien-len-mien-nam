@@ -6,10 +6,6 @@
   let ctx = null;
   let muted = false;
 
-  try {
-    muted = localStorage.getItem(STORAGE_MUTE) === '1';
-  } catch (_) {}
-
   function ensureContext() {
     if (!ctx && (window.AudioContext || window.webkitAudioContext)) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -125,6 +121,50 @@
     playTone(200, 0.12, 'sawtooth', 0.04, 150);
   }
 
+  // Tiếng sấm: nhiễu trắng tắt dần, lọc còn âm trầm
+  function sfxThunder() {
+    ensureContext();
+    if (!ctx) return;
+    const length = Math.floor(ctx.sampleRate * 1.1);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.5);
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = 900;
+    gain.gain.value = 0.35;
+    source.connect(filter).connect(gain).connect(ctx.destination);
+    source.start();
+  }
+
+  // Tiếng gió: nhiễu trắng qua bộ lọc dải, tần số dâng lên rồi hạ xuống
+  function sfxWind() {
+    ensureContext();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const length = Math.floor(ctx.sampleRate * 1.4);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.Q.value = 2.5;
+    filter.frequency.setValueAtTime(300, t);
+    filter.frequency.exponentialRampToValueAtTime(1400, t + 0.6);
+    filter.frequency.exponentialRampToValueAtTime(350, t + 1.4);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.exponentialRampToValueAtTime(0.3, t + 0.5);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+    source.connect(filter).connect(gain).connect(ctx.destination);
+    source.start(t);
+  }
+
   function setMuted(val) {
     muted = Boolean(val);
     try {
@@ -144,6 +184,8 @@
   root.TLMN.Audio = {
     isMuted: () => muted,
     setMuted,
+    sfxThunder,
+    sfxWind,
     toggleMute,
     unlock,
     sfxSelect,

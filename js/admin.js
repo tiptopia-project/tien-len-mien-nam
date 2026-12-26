@@ -307,7 +307,7 @@
   function renderBuiltinStyles() {
     const grid = $('builtinStylesGrid');
     grid.innerHTML = '';
-    const ids = ['classic', 'moonlit', 'bamboo'];
+    const ids = ['classic', 'moonlit'];
     ids.forEach((id) => {
       const st = config.builtinStyles[id];
       const isDef = getDefaultDeckId() === id;
@@ -366,7 +366,7 @@
     }
 
     config.customDecks.forEach((deck) => {
-      const slotIds = getAllCardSlots().map((slot) => slot.id);
+      const slotIds = getAllCardSlots(deck).map((slot) => slot.id);
       const filled = slotIds.filter((k) => deck.cards && deck.cards[k]).length;
       const pct = Math.round((filled / slotIds.length) * 100);
       const isDef = getDefaultDeckId() === deck.id;
@@ -404,6 +404,7 @@
     $('deckBadgeInput').value = deck.badge || '';
     $('deckThemeSelect').value = deck.themeClass || 'card-style-custom';
     $('deckSubtitleInput').value = deck.subtitle || '';
+    $('deckNumberStyleSelect').value = deck.numberStyle || 'classic';
     $('deckEnabledCheck').checked = deck.enabled !== false;
     $('btnSetDeckDefault').textContent =
       getDefaultDeckId() === deck.id ? '★ Đang là mặc định' : '★ Đặt mặc định';
@@ -411,11 +412,11 @@
     renderCardSlots(deck);
   }
 
-  function getAllCardSlots() {
+  function getAllCardSlots(deck) {
     const list = [{ id: 'back', title: 'Mặt sau bài', suit: 'back', isBack: true }];
     for (let s = 0; s < 4; s++) {
       const sample = Rules.createCard(0, s);
-      list.push({
+      if (!deck || !deck.numberStyle || deck.numberStyle === 'own') list.push({
         id: `num_${sample.suitKey}`,
         title: `Nền 3–10 ${sample.suitSymbol}`,
         suit: sample.suitKey,
@@ -438,7 +439,7 @@
   function renderCardSlots(deck) {
     const grid = $('cardSlotsGrid');
     grid.innerHTML = '';
-    const slots = getAllCardSlots().filter((slot) => {
+    const slots = getAllCardSlots(deck).filter((slot) => {
       const hasImg = Boolean(deck.cards && deck.cards[slot.id]);
       if (activeSuitFilter === 'all') return true;
       if (activeSuitFilter === 'missing') return !hasImg;
@@ -654,7 +655,7 @@
         showToast('Vui lòng nhập tên bộ bài.', 'error');
         return;
       }
-      if (config.customDecks.some((d) => d.id === id) || ['classic', 'moonlit', 'bamboo'].includes(id)) {
+      if (config.customDecks.some((d) => d.id === id) || ['classic', 'moonlit'].includes(id)) {
         showToast('Mã bộ bài đã tồn tại, hãy chọn mã khác.', 'error');
         return;
       }
@@ -665,6 +666,7 @@
         badge: 'Minh họa',
         enabled: true,
         themeClass: 'card-style-custom',
+        numberStyle: 'classic',
         cards: {}
       });
       activeDeckId = id;
@@ -707,6 +709,14 @@
       if (!d) return;
       d.themeClass = e.target.value;
       markDirty(true);
+    });
+    $('deckNumberStyleSelect').addEventListener('change', (e) => {
+      const d = getActiveDeck();
+      if (!d) return;
+      d.numberStyle = e.target.value;
+      markDirty(true);
+      renderCardSlots(d);
+      renderCustomDecksList();
     });
     $('deckEnabledCheck').addEventListener('change', (e) => {
       const d = getActiveDeck();

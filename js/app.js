@@ -32,7 +32,7 @@
       const p = JSON.parse(localStorage.getItem(STORAGE_PROFILE) || '{}');
       return {
         // Tên mặc định cũ không được tính là tên đã nhập
-        name: p.name && p.name !== 'Khách Miền Tây' ? p.name.slice(0, 18) : '',
+        name: p.name && p.name !== 'Khách Miền Tây' ? p.name.slice(0, 10) : '',
         avatar: p.avatar || '😊'
       };
     } catch (_) {
@@ -91,8 +91,11 @@
   const net = Network.createNetworkClient({
     onStatus(status) {
       const badge = $('connBadgeHome');
-      badge.classList.toggle('online', status.mode === 'online');
-      badge.querySelector('.status-text').textContent = status.label;
+      // Huy hiệu trạng thái đã bỏ khỏi giao diện, phần còn lại vẫn phải chạy
+      if (badge) {
+        badge.classList.toggle('online', status.mode === 'online');
+        badge.querySelector('.status-text').textContent = status.label;
+      }
       $('liveRoomsSection').classList.toggle('hidden', status.mode !== 'online');
       // Kết nối xong mới cho vào bàn từ link mời
       $('btnInviteJoin').disabled = false;
@@ -200,7 +203,7 @@
   }
 
   function syncProfile() {
-    const typed = ($('playerNameInput').value || '').trim().slice(0, 18);
+    const typed = ($('playerNameInput').value || '').trim().slice(0, 10);
     const name = typed || 'Khách Miền Tây';
     savedProfile.name = name;
     try {
@@ -442,6 +445,7 @@
           comboWrap.appendChild(el);
         });
         fitTableCards();
+        window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId);
       }
     }
 
@@ -462,7 +466,9 @@
     const cardW = cards[0].offsetWidth;
     const avail = wrap.clientWidth - 12;
     let w = cardW;
-    let step = Math.min(w * 0.66, (avail - w) / (cards.length - 1));
+    // Nhóm toàn J, Q, K, A, 2: xếp tách ra nếu đủ chỗ để thấy trọn khung điện
+    const allHigh = cards.every((el) => /^(j|q|k|a|2)_/i.test(el.dataset.cardId));
+    let step = Math.min(w * (allHigh ? 1.08 : 0.66), (avail - w) / (cards.length - 1));
     // Màn hình hẹp: thu nhỏ lá bài để vẫn đọc được số
     if (step < w * 0.3) {
       w = avail / (1 + 0.3 * (cards.length - 1));
@@ -817,17 +823,6 @@
     }
   }
 
-  function syncAudioButtons() {
-    const muted = Audio.isMuted();
-    ['btnMuteHome', 'btnMuteLobby'].forEach((id) => {
-      const el = $(id);
-      if (el) {
-        el.textContent = muted ? '🔇' : '🔊';
-        el.classList.toggle('active', !muted);
-      }
-    });
-  }
-
   // =========================================================
   // Wire Event Listeners
   // =========================================================
@@ -997,7 +992,7 @@
     document.addEventListener('click', () => $('emotePopover').classList.add('hidden'));
 
     // Style & Rules modals
-    ['btnOpenStyleHome', 'btnOpenStyleLobby', 'btnChangeStyleStrip'].forEach((id) => {
+    ['btnOpenStyleLobby', 'btnChangeStyleStrip'].forEach((id) => {
       $(id).addEventListener('click', () => {
         renderStyleGrid();
         openModal('modalStyle');
@@ -1023,15 +1018,6 @@
       net.leaveRoom();
     });
 
-    // Audio buttons
-    ['btnMuteHome', 'btnMuteLobby'].forEach((id) => {
-      $(id).addEventListener('click', () => {
-        Audio.unlock();
-        Audio.toggleMute();
-        syncAudioButtons();
-      });
-    });
-
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (!roomState || roomState.phase !== 'playing') return;
@@ -1046,7 +1032,6 @@
   function init() {
     atmosphere = Atmosphere.initAtmosphere('atmosphereCanvas');
     renderStylePreviewStrip();
-    syncAudioButtons();
     bindEvents();
     net.connectIfAvailable();
     loadPublishedConfig();

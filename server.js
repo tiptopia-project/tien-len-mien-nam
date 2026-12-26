@@ -891,7 +891,7 @@ function handleClientMessage(client, raw) {
     return;
   }
 
-  if (msg.name) client.name = String(msg.name).trim().slice(0, 18) || 'Khách';
+  if (msg.name) client.name = String(msg.name).trim().slice(0, 10) || 'Khách';
   if (msg.avatar) client.avatar = String(msg.avatar).slice(0, 4);
   if (msg.styleId) client.styleId = String(msg.styleId).replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
 

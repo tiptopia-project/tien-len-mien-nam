@@ -29,17 +29,6 @@
       isBuiltin: true,
       enabled: true,
       cards: {}
-    },
-    {
-      id: 'bamboo',
-      name: 'Giấy Dó',
-      subtitle: 'Sắc giấy cổ truyền, mực tàu & son đỏ',
-      badge: 'Dân gian',
-      themeClass: 'card-style-bamboo',
-      previewSuit: 'diamonds',
-      isBuiltin: true,
-      enabled: true,
-      cards: {}
     }
   ];
 
@@ -87,9 +76,11 @@
           name: deck.name,
           subtitle: deck.subtitle || 'Bộ bài minh họa',
           badge: deck.badge || 'Minh họa',
-          themeClass: deck.themeClass || 'card-style-custom',
+          themeClass:
+            deck.themeClass && deck.themeClass !== 'card-style-bamboo' ? deck.themeClass : 'card-style-custom',
           isBuiltin: false,
           enabled: true,
+          numberStyle: deck.numberStyle,
           cards: deck.cards || {}
         });
       }
@@ -97,6 +88,8 @@
 
     // Mặc định: bộ Admin chọn, nếu không có thì bộ đầu tiên Admin tạo
     if (nextList.length === 0) nextList.push(Object.assign({}, BASE_BUILTIN_STYLES[0]));
+    // Bộ của Admin đứng trước các bộ mặc định
+    nextList.sort((x, y) => Number(x.isBuiltin) - Number(y.isBuiltin));
     availableStyles = nextList;
     const fallback = availableStyles.find((s) => !s.isBuiltin) || availableStyles[0];
     defaultStyleId = availableStyles.some((s) => s.id === merged.defaultStyleId)
@@ -215,8 +208,17 @@
     }
   }
 
-  function centerEmblemHtml(card, styleId) {
+  function centerEmblemHtml(card, style) {
     const svg = suitSvg(card.suitKey);
+    const styleId = style.id;
+    // Bộ có sẵn: J, Q, K, A, 2 trình bày y như các quân còn lại
+    if (style.isBuiltin) {
+      return `
+      <div class="card-center card-center-num">
+        <div class="center-suit-main">${svg}</div>
+      </div>
+    `;
+    }
     if (card.rank === 12) {
       return `
         <div class="card-center card-center-heo">
@@ -263,15 +265,17 @@
       options
     );
     const style = availableStyles.find((s) => s.id === opts.styleId) || getCurrentStyle();
+    // Lá 3–10 của bộ admin có thể mượn mẫu có sẵn thay vì ảnh nền riêng
+    const borrowed = !style.isBuiltin && card.rank <= 7 && style.numberStyle && style.numberStyle !== 'own';
     const el = document.createElement('div');
     const isRed = card.suit === 2 || card.suit === 3;
     el.className = [
       'playing-card',
-      style.themeClass,
+      borrowed ? `card-style-${style.numberStyle}` : style.themeClass,
       `card-size-${opts.size}`,
       isRed ? 'suit-red' : 'suit-black',
       `suit-${card.suitKey}`,
-      card.rank === 12 ? 'is-heo' : '',
+      card.rank === 12 && !style.isBuiltin ? 'is-heo' : '',
       opts.selected ? 'selected' : '',
       opts.hinted ? 'hinted' : '',
       opts.disabled ? 'disabled' : ''
@@ -292,11 +296,11 @@
       </div>
     `;
 
-    el.innerHTML = `<div class="card-face-fallback">${cornerHtml}${centerEmblemHtml(card, style.id)}</div>`;
+    el.innerHTML = `<div class="card-face-fallback">${cornerHtml}${centerEmblemHtml(card, borrowed ? { id: style.numberStyle, isBuiltin: true } : style)}</div>`;
 
     // Lá 3–10 (rank 0–7): chỉ dùng nền chung theo chất, số và chất vẽ đè lên trên
     const isShared = card.rank <= 7;
-    const imgUrl = getCardImageUrl(isShared ? `num_${card.suitKey}` : card.id, style);
+    const imgUrl = borrowed ? null : getCardImageUrl(isShared ? `num_${card.suitKey}` : card.id, style);
     if (imgUrl) {
       const loadedClass = isShared ? 'has-shared-bg' : 'has-custom-img';
       const img = document.createElement('img');

@@ -38,16 +38,6 @@
        VIEW 1: HOME / LANDING
        ========================================================= -->
   <main id="viewHome" class="view view-home active">
-    <div class="home-topbar">
-      <div id="connBadgeHome" class="status-pill">
-        <span class="status-dot"></span>
-        <span class="status-text">Đang khởi tạo...</span>
-      </div>
-      <div class="topbar-actions">
-        <button id="btnOpenStyleHome" class="icon-pill-btn" type="button" title="Chọn style bài">🎴 Style bài</button>
-        <button id="btnMuteHome" class="icon-pill-btn" type="button" title="Âm thanh">🔊</button>
-      </div>
-    </div>
 
     <div class="home-hero">
       <h1 class="hero-logo">
@@ -63,27 +53,23 @@
           <input
             id="playerNameInput"
             type="text"
-            maxlength="18"
-            placeholder="Nhập tên người chơi..."
+            maxlength="10"
+            placeholder="Tối đa 10 ký tự"
           />
         </div>
-      </div>
 
       <div class="home-primary-actions">
         <button id="btnQuickAI" class="btn btn-gold btn-lg" type="button">
-          <span class="btn-icon">⚔️</span>
           <span>
             <strong>Chơi với máy</strong>
-            <small>Vào ván ngay cùng 3 cao thủ miền Tây</small>
           </span>
         </button>
         <button id="btnCreateRoom" class="btn btn-moon btn-lg" type="button">
-          <span class="btn-icon">🏮</span>
           <span>
             <strong>Tạo bàn chơi</strong>
-            <small>Lấy mã phòng mời bạn hoặc thêm máy</small>
           </span>
         </button>
+      </div>
       </div>
 
       <div class="join-divider"><span>Hoặc vào bàn có sẵn</span></div>
@@ -99,21 +85,21 @@
         <button id="btnJoinRoom" class="btn btn-outline" type="button">Vào bàn</button>
       </div>
 
+      <div class="style-strip">
+        <div class="style-strip-info">
+          <span class="field-label">Meta bài</span>
+          <strong id="homeCurrentStyleName">Cổ Điển</strong>
+        </div>
+        <div id="homeStylePreview" class="style-strip-preview"></div>
+        <button id="btnChangeStyleStrip" class="btn btn-ghost btn-sm" type="button">Đổi meta</button>
+      </div>
+
       <div id="liveRoomsSection" class="live-rooms hidden">
         <div class="live-rooms-head">
           <span>Bàn đang mở</span>
           <button id="btnRefreshRooms" class="link-btn" type="button">Làm mới</button>
         </div>
         <div id="liveRoomsList" class="live-rooms-list"></div>
-      </div>
-
-      <div class="style-strip">
-        <div class="style-strip-info">
-          <span class="field-label">Style bộ bài hiện tại</span>
-          <strong id="homeCurrentStyleName">Cổ Điển</strong>
-        </div>
-        <div id="homeStylePreview" class="style-strip-preview"></div>
-        <button id="btnChangeStyleStrip" class="btn btn-ghost btn-sm" type="button">Đổi style</button>
       </div>
     </section>
   </main>
@@ -125,8 +111,7 @@
     <div class="home-topbar">
       <button id="btnLeaveLobby" class="icon-pill-btn" type="button">← Rời bàn</button>
       <div class="topbar-actions">
-        <button id="btnOpenStyleLobby" class="icon-pill-btn" type="button">🎴 Style bài</button>
-        <button id="btnMuteLobby" class="icon-pill-btn" type="button">🔊</button>
+        <button id="btnOpenStyleLobby" class="icon-pill-btn" type="button">🎴 Đổi meta</button>
       </div>
     </div>
 
@@ -199,10 +184,10 @@
     <!-- Bottom Player Area -->
     <footer class="player-dock">
       <div class="player-status-bar">
-        <button id="btnLeaveTable" class="icon-pill-btn" type="button" title="Rời bàn">← Sảnh</button>
+        <button id="btnLeaveTable" class="icon-pill-btn" type="button" title="Rời bàn">← Rời bàn</button>
         <div id="selfSeatBadge" class="self-seat-badge"></div>
         <div class="emote-wrap">
-          <button id="btnToggleEmote" class="btn btn-ghost btn-sm" type="button">💬 Câu nói</button>
+          <button id="btnToggleEmote" class="btn btn-ghost btn-sm" type="button">💬 Chat</button>
           <div id="emotePopover" class="emote-popover hidden">
             <button type="button" class="emote-opt" data-text="Chặt đẹp luôn bà con ơi! 🔥">Chặt đẹp!</button>
             <button type="button" class="emote-opt" data-text="Úi giời, Heo bự quá! 🐷">Úi Heo!</button>
@@ -215,8 +200,8 @@
       </div>
 
       <div class="action-bar">
-        <button id="btnPass" class="btn btn-outline" type="button" title="Phím P / Esc">Bỏ lượt</button>
-        <button id="btnPlay" class="btn btn-gold" type="button" title="Phím Space / Enter">Đánh bài</button>
+        <button id="btnPass" class="icon-pill-btn" type="button" title="Phím P / Esc">Bỏ lượt</button>
+        <button id="btnPlay" class="icon-pill-btn" type="button" title="Phím Space / Enter">Đánh bài</button>
       </div>
 
       <div id="handContainer" class="hand-container">
@@ -239,7 +224,7 @@
       </div>
       <div class="name-input-wrap">
         <label for="inviteNameInput" class="field-label">Tên của bạn</label>
-        <input id="inviteNameInput" type="text" maxlength="18" placeholder="Nhập tên người chơi..." />
+        <input id="inviteNameInput" type="text" maxlength="10" placeholder="Nhập tên người chơi..." />
       </div>
       <div class="modal-footer">
         <button id="btnInviteJoin" class="btn btn-gold" type="button" disabled>Đang kết nối...</button>
@@ -282,7 +267,7 @@
       </div>
       <div id="resultsList" class="results-list"></div>
       <div class="modal-footer results-footer">
-        <button id="btnResultLeave" class="btn btn-outline" type="button">Về sảnh</button>
+        <button id="btnResultLeave" class="btn btn-outline" type="button">Rời bàn</button>
         <button id="btnResultNext" class="btn btn-gold" type="button">Ván mới</button>
       </div>
     </div>
@@ -296,6 +281,7 @@
   <script src="js/audio.js"></script>
   <script src="js/atmosphere.js"></script>
   <script src="js/network.js"></script>
+  <script src="js/effects.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

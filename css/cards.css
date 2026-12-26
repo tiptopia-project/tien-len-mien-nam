@@ -396,53 +396,12 @@
 /* =========================================================
    STYLE 3: BAMBOO / GIẤY DÓ (Sông Nước Cổ Trang)
    ========================================================= */
-.card-style-bamboo {
-  background:
-    radial-gradient(circle at 20% 20%, rgba(255, 248, 225, 0.65), transparent 55%),
-    linear-gradient(160deg, #f3e6c8 0%, #e5d2a7 60%, #d7bf8c 100%);
-  border: 1.5px solid #8a6c40;
-}
 
-.card-style-bamboo::before {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border: 1px solid rgba(102, 74, 38, 0.35);
-  border-radius: 7px;
-  pointer-events: none;
-  z-index: 1;
-}
 
-.card-style-bamboo.suit-black {
-  color: #1f332c;
-}
 
-.card-style-bamboo.suit-red {
-  color: #a82b23;
-}
 
-.card-style-bamboo.card-back {
-  background: linear-gradient(155deg, #274337 0%, #152820 100%);
-  border: 1.5px solid #d7bf8c;
-}
 
-.card-style-bamboo .card-back-pattern {
-  width: 100%;
-  height: 100%;
-  padding: 4px;
-}
 
-.card-style-bamboo .card-back-inner {
-  width: 100%;
-  height: 100%;
-  border: 1px dashed rgba(215, 191, 140, 0.65);
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #e8cfa0;
-  font-size: 13px;
-}
 
 /* =========================================================
    STYLE 4: CUSTOM (Ảnh Minh Họa Riêng — fallback matches moonlit gold)
