@@ -335,6 +335,8 @@ function buildPublicRoomState(room, viewerClientId) {
           currentTurn: room.game.currentTurn,
           tableCombo: room.game.tableCombo,
           tableOwner: room.game.tableOwner,
+          shownCombo: room.game.shownCombo,
+          shownOwner: room.game.shownOwner,
           mustInclude3S: room.game.mustInclude3S,
           lastEvent: room.game.lastEvent,
           chopChainCount: room.game.chopChainCount,
@@ -662,6 +664,27 @@ function advanceTurn(room, justPlayedSeat) {
   }
 }
 
+function applyUnstoppable(room, seatIndex) {
+  const g = room.game;
+  const combo = g.tableCombo;
+  const text = `${room.seats[seatIndex].name} đánh ${combo.label} — không ai cản được!`;
+
+  // Còn dưới 2 người có bài thì ván kết thúc
+  if (room.seats.filter((s) => s && s.hand.length > 0).length <= 1) {
+    advanceTurn(room, seatIndex);
+  } else {
+    // Mọi người khác coi như bỏ lượt. Người đánh cầm cái vòng mới;
+    // nếu vừa hết bài thì người kế tiếp theo vòng được đánh.
+    resetTrickForLeader(room, seatIndex);
+    room.seats.forEach((s, idx) => {
+      if (s && idx !== seatIndex && s.hand.length > 0) s.lastActionText = 'Bỏ lượt';
+    });
+    g.shownCombo = combo;
+    g.shownOwner = seatIndex;
+  }
+  g.lastEvent.unstoppable = text;
+}
+
 function applyPlay(room, seatIndex, cardIds) {
   if (room.phase !== 'playing' || !room.game) return { ok: false, error: 'Ván chơi chưa bắt đầu.' };
   const seat = room.seats[seatIndex];
@@ -724,6 +747,14 @@ function applyPlay(room, seatIndex, cardIds) {
     }
   }
 
+  // Vòng trước kết thúc bằng "Không thể cản": xóa nhãn "Bỏ lượt" còn treo
+  if (g.shownCombo) {
+    for (const s of room.seats) {
+      if (s && s.lastActionText === 'Bỏ lượt') s.lastActionText = '';
+    }
+  }
+  g.shownCombo = null;
+  g.shownOwner = null;
   g.tableCombo = check.combo;
   g.tableOwner = seatIndex;
   g.mustInclude3S = false;
@@ -743,7 +774,19 @@ function applyPlay(room, seatIndex, cardIds) {
     seat.lastActionText = `Về #${seat.finishRank}`;
   }
 
-  advanceTurn(room, seatIndex);
+  const opponentCounts = room.seats
+    .filter((s, idx) => s && idx !== seatIndex)
+    .map((s) => s.hand.length);
+  if (Rules.isUnstoppable(check.combo, opponentCounts)) {
+    applyUnstoppable(room, seatIndex);
+  } else {
+    advanceTurn(room, seatIndex);
+  }
+  // Đánh xong mà vòng reset ngay (những người khác đã bỏ lượt): vẫn giữ bài trên bàn
+  if (!g.tableCombo) {
+    g.shownCombo = check.combo;
+    g.shownOwner = seatIndex;
+  }
   broadcastRoom(room);
   if (room.phase === 'playing') scheduleBotIfNeeded(room);
   return { ok: true };
@@ -771,6 +814,15 @@ function applyPass(room, seatIndex) {
   return { ok: true };
 }
 
+function bannerDelay(room) {
+  const ev = room.game.lastEvent;
+  if (!ev || !ev.unstoppable) {
+    // Máy cầm cái thì chờ một nhịp để mọi người kịp thấy bài vừa đánh
+    return !room.game.tableCombo && room.game.shownCombo ? 1200 : 0;
+  }
+  return ev.kind === 'chop' ? 3800 : 1900;
+}
+
 function scheduleBotIfNeeded(room) {
   clearBotTimer(room);
   if (room.phase !== 'playing' || !room.game) return;
@@ -796,7 +848,7 @@ function scheduleBotIfNeeded(room) {
     } else if (room.game.tableCombo) {
       applyPass(room, seatIdx);
     }
-  }, 750 + Math.floor(Math.random() * 450));
+  }, bannerDelay(room) + 750 + Math.floor(Math.random() * 450));
 }
 
 function handleLeaveRoom(client) {

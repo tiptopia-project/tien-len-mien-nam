@@ -613,6 +613,23 @@
     return 0;
   }
 
+  // "Không thể cản": 3 heo; sảnh kết thúc bằng A♥; 2♥ lẻ hoặc đôi heo có 2♥ khi ai cũng còn dưới 4 lá;
+  // hoặc bộ bài nhiều lá hơn số bài trên tay của TỪNG người chơi còn bài.
+  function isUnstoppable(combo, opponentCounts) {
+    if (!combo) return false;
+    // 3 heo: không có bộ nào chặt hay đè được
+    if (combo.type === 'triple' && combo.top.rank === 12) return true;
+    if (combo.type === 'straight' && combo.top.rank === 11 && combo.top.suit === 3) return true;
+    const active = (opponentCounts || []).filter((n) => n > 0);
+    // 3 đôi thông (6 lá) bị tứ quý chặt, nên chỉ "không thể cản" khi ai cũng còn tối đa 3 lá
+    // 2♥ lẻ hoặc đôi có 2♥: tay dưới 4 lá không thể có tứ quý hay đôi thông để chặt
+    const isHeartTwo =
+      (combo.type === 'single' || combo.type === 'pair') &&
+      combo.cards.some((c) => c.rank === 12 && c.suit === 3);
+    const limit = isHeartTwo || combo.type === 'three_pair_seq' ? 3 : combo.length - 1;
+    return active.length > 0 && active.every((n) => n <= limit);
+  }
+
   function findCardHolder(hands, rank, suit) {
     for (let i = 0; i < hands.length; i++) {
       if (hands[i].some((c) => c.rank === rank && c.suit === suit)) return i;
@@ -653,6 +670,7 @@
     checkInstantWin,
     calculateLeftoverPenalty,
     chopPenaltyUnits,
+    isUnstoppable,
     findCardHolder,
     hasFourPairSeqCutIn
   };

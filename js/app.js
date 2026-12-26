@@ -165,7 +165,9 @@
 
         if (state.phase === 'ended' && state.game && state.game.results && shownResultsRound !== state.roundNumber) {
           shownResultsRound = state.roundNumber;
-          setTimeout(() => showResultsModal(state), 750);
+          const ev = state.game.lastEvent;
+          const wait = ev && ev.unstoppable ? 2000 : 750;
+          setTimeout(() => showResultsModal(state), wait);
         }
       }
     },
@@ -244,10 +246,11 @@
     const g = roomState && roomState.game;
     if (!g || !g.lastEvent || g.lastEvent.ts === lastEventTs) return;
     lastEventTs = g.lastEvent.ts;
+    clearTimeout(showUnstoppable._timer);
 
     switch (g.lastEvent.kind) {
       case 'play':
-        Audio.sfxCardPlay(g.tableCombo ? g.tableCombo.length : 1);
+        Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
         if (g.cutInSeat !== null && g.cutInSeat !== undefined) {
           showDramaticBanner('CẮT VÒNG!', g.lastEvent.text, '#8be9ff');
         }
@@ -272,6 +275,18 @@
       default:
         break;
     }
+
+    if (g.lastEvent.unstoppable) showUnstoppable(g.lastEvent);
+  }
+
+  // Nếu vừa chặt vừa không thể cản thì chiếu lần lượt hai hiệu ứng
+  function showUnstoppable(ev) {
+    const show = () => {
+      Audio.sfxChop();
+      showDramaticBanner('KHÔNG THỂ CẢN!', ev.unstoppable, '#ff8a6b');
+    };
+    if (ev.kind === 'chop') showUnstoppable._timer = setTimeout(show, 1900);
+    else show();
   }
 
   // =========================================================
@@ -300,7 +315,6 @@
       if (!s) {
         div.className = 'lobby-seat empty';
         div.innerHTML = `
-          <div class="lobby-seat-avatar">＋</div>
           <div class="lobby-seat-info">
             <strong>Ghế trống #${i + 1}</strong>
             <small>Chờ người vào hoặc thêm máy</small>
@@ -310,7 +324,6 @@
         const isSeatHost = s.playerId === roomState.hostId;
         div.className = `lobby-seat ${isSeatHost ? 'is-host' : ''}`;
         div.innerHTML = `
-          <div class="lobby-seat-avatar">${escapeHtml(s.avatar || '🧑')}</div>
           <div class="lobby-seat-info">
             <strong>${escapeHtml(s.name)} ${isSeatHost ? '👑' : ''}</strong>
             <small>${s.isBot ? 'Máy (AI)' : isSeatHost ? 'Chủ bàn' : 'Người chơi'}</small>
@@ -390,7 +403,6 @@
     selfBadge.classList.toggle('is-turn', g.currentTurn === myIdx && roomState.phase === 'playing');
     if (me) {
       selfBadge.innerHTML = `
-        <div class="seat-avatar">${escapeHtml(me.avatar || '🧑')}</div>
         <div class="seat-meta">
           <div class="seat-name">${escapeHtml(me.name)}</div>
           <div class="seat-score">${me.score >= 0 ? '+' : ''}${me.score} điểm${me.finishRank ? ` • Về #${me.finishRank}` : ''}</div>
@@ -407,18 +419,21 @@
 
     // Center table cards
     const comboWrap = $('tableComboCards');
-    const styleId = g.tableCombo ? getSeatStyleId(g.tableOwner) : '';
+    // Sau "Không thể cản" vòng đã reset nhưng vẫn giữ bài trên bàn cho mọi người xem
+    const shown = g.tableCombo || g.shownCombo;
+    const shownOwner = g.tableCombo ? g.tableOwner : g.shownOwner;
+    const styleId = shown ? getSeatStyleId(shownOwner) : '';
     const tableKey =
-      g.tableCombo && g.tableCombo.cards && g.tableCombo.cards.length > 0
-        ? `${styleId}|${g.tableOwner}|${g.tableCombo.cards.map((c) => c.id).join(',')}`
+      shown && shown.cards && shown.cards.length > 0
+        ? `${styleId}|${shownOwner}|${shown.cards.map((c) => c.id).join(',')}`
         : '';
 
     // Only re-render center cards (and play drop animation) when the played combo actually changes
     if (tableKey !== lastRenderedTableKey) {
       lastRenderedTableKey = tableKey;
       comboWrap.innerHTML = '';
-      if (g.tableCombo && g.tableCombo.cards && g.tableCombo.cards.length > 0) {
-        const cards = g.tableCombo.cards;
+      if (shown && shown.cards && shown.cards.length > 0) {
+        const cards = shown.cards;
         cards.forEach((c, idx) => {
           const el = CardStyles.createCardElement(c, { size: 'table', styleId });
           const tilt = (idx - (cards.length - 1) / 2) * 3.5;
@@ -468,7 +483,6 @@
     const cardBox = document.createElement('div');
     cardBox.className = `seat-card ${isTurn ? 'is-turn' : ''} ${seat.passed ? 'is-passed' : ''}`;
     cardBox.innerHTML = `
-      <div class="seat-avatar">${escapeHtml(seat.avatar || '🧑')}</div>
       <div class="seat-meta">
         <div class="seat-name">${escapeHtml(seat.name)}</div>
         <div class="seat-score">${seat.score >= 0 ? '+' : ''}${seat.score} đ</div>
@@ -666,7 +680,6 @@
       const tagsHtml = (r.tags || []).map((t) => `<span class="result-tag">${escapeHtml(t)}</span>`).join('');
       row.innerHTML = `
         <div class="result-rank">${r.rank}</div>
-        <div class="seat-avatar">${escapeHtml(r.avatar || '🧑')}</div>
         <div class="result-info">
           <strong>${escapeHtml(r.name)} ${r.remainingCards > 0 ? `<small style="opacity:0.7">(còn ${r.remainingCards} lá)</small>` : ''}</strong>
           <div class="result-tags">${tagsHtml}</div>
@@ -881,15 +894,6 @@
 
     // Profile inputs
     $('playerNameInput').value = savedProfile.name;
-    document.querySelectorAll('#avatarPicker .avatar-btn').forEach((btn) => {
-      btn.classList.toggle('selected', btn.dataset.avatar === savedProfile.avatar);
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#avatarPicker .avatar-btn').forEach((b) => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        savedProfile.avatar = btn.dataset.avatar;
-        syncProfile();
-      });
-    });
 
     // Home primary actions
     $('btnQuickAI').addEventListener('click', () => {
