@@ -756,6 +756,7 @@ function applyPlay(room, seatIndex, cardIds) {
   g.shownCombo = null;
   g.shownOwner = null;
   g.tableCombo = check.combo;
+  g.fxUntil = Date.now() + Rules.effectDuration(check.combo);
   g.tableOwner = seatIndex;
   g.mustInclude3S = false;
   g.cutInSeat = !isCurrentTurn ? seatIndex : null;
@@ -848,7 +849,7 @@ function scheduleBotIfNeeded(room) {
     } else if (room.game.tableCombo) {
       applyPass(room, seatIdx);
     }
-  }, bannerDelay(room) + 750 + Math.floor(Math.random() * 450));
+  }, Math.max(bannerDelay(room) + 750 + Math.floor(Math.random() * 450), (room.game.fxUntil || 0) - Date.now()));
 }
 
 function handleLeaveRoom(client) {
@@ -1032,29 +1033,6 @@ function handleClientMessage(client, raw) {
       if (!res.ok) sendToClient(client, { type: 'error', message: res.error });
       break;
     }
-    case 'chat_emote': {
-      const room = rooms.get(client.roomCode);
-      if (!room) return;
-      const idx = room.seats.findIndex((s) => s && s.playerId === client.id);
-      if (idx === -1) return;
-      const text = String(msg.text || '').slice(0, 60);
-      if (!text) return;
-      for (const s of room.seats) {
-        if (s && !s.isBot) {
-          const c = clients.get(s.playerId);
-          if (c) {
-            sendToClient(c, {
-              type: 'emote',
-              seatIndex: idx,
-              name: room.seats[idx].name,
-              text,
-              ts: Date.now()
-            });
-          }
-        }
-      }
-      break;
-    }
     case 'leave_room': {
       handleLeaveRoom(client);
       sendToClient(client, { type: 'left_room' });
@@ -1184,9 +1162,22 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
+    // Ảnh lưu cache 7 ngày; HTML/CSS/JS luôn hỏi lại server, không đổi thì trả 304
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    const headers = {
+      'Cache-Control': /^\.(png|jpe?g|webp|svg|ico|gif)$/.test(ext) ? 'public, max-age=604800' : 'no-cache',
+      ETag: etag,
+      'Last-Modified': stat.mtime.toUTCString()
+    };
+    if ((req.headers['if-none-match'] || '').split(',').some((t) => t.trim() === etag)) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
     res.writeHead(200, {
+      ...headers,
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache'
+      'Content-Length': stat.size
     });
     fs.createReadStream(filePath).pipe(res);
   });

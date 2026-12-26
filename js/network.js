@@ -83,8 +83,6 @@
             if (cb.onRoomState) cb.onRoomState(msg.state);
           } else if (msg.type === 'room_list') {
             if (cb.onRoomList) cb.onRoomList(msg.rooms || []);
-          } else if (msg.type === 'emote') {
-            if (cb.onEmote) cb.onEmote(msg);
           } else if (msg.type === 'error') {
             if (cb.onError) cb.onError(msg.message);
           } else if (msg.type === 'left_room') {
@@ -273,9 +271,6 @@
         else if (data.action === 'style') {
           localRoom.seats[idx].styleId = data.styleId;
           emitLocalState();
-        }
-        else if (data.action === 'emote' && cb.onEmote) {
-          cb.onEmote({ seatIndex: idx, name: localRoom.seats[idx].name, text: data.text });
         }
       }
     }
@@ -620,6 +615,7 @@
       g.shownCombo = null;
       g.shownOwner = null;
       g.tableCombo = check.combo;
+      g.fxUntil = Date.now() + Rules.effectDuration(check.combo);
       g.tableOwner = seatIndex;
       g.mustInclude3S = false;
       g.cutInSeat = !isCurrentTurn ? seatIndex : null;
@@ -706,7 +702,7 @@
         } else if (localRoom.game.tableCombo) {
           localApplyPass(localRoom, seatIdx);
         }
-      }, bannerDelay(room) + 720 + Math.floor(Math.random() * 480));
+      }, Math.max(bannerDelay(room) + 720 + Math.floor(Math.random() * 480), (room.game.fxUntil || 0) - Date.now()));
     }
 
     // =========================================================
@@ -881,17 +877,6 @@
       }
     }
 
-    function sendEmote(text) {
-      if (mode === 'online' && sendWs({ type: 'chat_emote', text })) return;
-      if (!localRoom) return;
-      const idx = localRoom.seats.findIndex((s) => s && s.playerId === clientId);
-      if (idx === -1) return;
-      if (cb.onEmote) cb.onEmote({ seatIndex: idx, name: localRoom.seats[idx].name, text, ts: Date.now() });
-      if (broadcastChannel && localRoom.hostId !== clientId) {
-        broadcastChannel.postMessage({ kind: 'client_action', code: localRoom.code, clientId, action: 'emote', text });
-      }
-    }
-
     function refreshRooms() {
       if (mode === 'online') sendWs({ type: 'list_rooms' });
     }
@@ -925,7 +910,6 @@
       startGame,
       playCards,
       passTurn,
-      sendEmote,
       refreshRooms,
       leaveRoom
     };

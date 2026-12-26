@@ -81,7 +81,11 @@
     if (root.TLMN.Audio.sfxThunder) root.TLMN.Audio.sfxThunder();
   }
 
-  function play(cards, elements, styleId) {
+  // Các "hàng" được chớp sét đỏ giống 2 cơ
+  const BOMB_TYPES = ['three_pair_seq', 'four_kind', 'four_pair_seq'];
+
+  function play(cards, elements, styleId, comboType) {
+    const isBomb = BOMB_TYPES.includes(comboType);
     const style = root.TLMN.CardStyles.getStyles().find((s) => s.id === styleId);
     if (!style || style.isBuiltin) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -89,22 +93,35 @@
     // Mọi quân có ảnh (trừ quân 2) cùng hiện to kèm viền xanh lá rồi nhỏ dần
     const pictured = elements.filter((_, i) => cards[i].rank < 12 && style.cards[cards[i].id]);
     if (pictured.length) {
-      if (root.TLMN.Audio.sfxWind) root.TLMN.Audio.sfxWind();
-      const zoom = 1.45;
-      const glow = '0 0 0 3px #35e65a, 0 0 22px 8px rgba(40, 230, 90, 0.9)';
+      if (!isBomb && root.TLMN.Audio.sfxWind) root.TLMN.Audio.sfxWind();
+      // Sảnh có hình: phóng to cả lá số cùng lúc; sảnh dài thì phóng ít lại để không tràn màn hình
+      const zoomed = comboType === 'straight' ? elements : pictured;
+      const first = zoomed[0];
+      const last = zoomed[zoomed.length - 1];
+      const width = last.offsetLeft + last.offsetWidth - first.offsetLeft;
+      const zoom = Math.max(1, Math.min(1.45, (window.innerWidth - 16) / width));
+      const glow = isBomb
+        ? '0 0 0 3px #ff2a2a, 0 0 22px 8px rgba(255, 42, 42, 0.9)'
+        : '0 0 0 3px #35e65a, 0 0 22px 8px rgba(40, 230, 90, 0.9)';
       const none = '0 0 0 0 transparent, 0 0 0 0 transparent';
       // Dãn các lá ra theo độ phóng để chúng không che nhau thêm
-      const centers = pictured.map((el) => el.offsetLeft + el.offsetWidth / 2);
+      const centers = zoomed.map((el) => el.offsetLeft + el.offsetWidth / 2);
       const mid = (centers[0] + centers[centers.length - 1]) / 2;
-      pictured.forEach((el, i) => {
+      zoomed.forEach((el, i) => {
         const big = { scale: `${zoom}`, translate: `${(centers[i] - mid) * (zoom - 1)}px`, boxShadow: glow, zIndex: 5 };
         el.animate(
           [big, Object.assign({ offset: 0.35 }, big), { scale: '1', translate: '0px', boxShadow: none, zIndex: 5 }],
           { duration: 1200, easing: 'ease-in-out' }
         );
       });
-      // Bài thu về xong, một ánh trắng lướt ngang cả nhóm
+      // Bài thu về xong, một ánh trắng lướt ngang các lá có hình
       setTimeout(() => sweepGroup(pictured), 1220);
+    }
+
+    if (isBomb) {
+      elements.forEach((el) => electrify(el, BOLT_COLORS.hearts[0]));
+      thunder([{ suit: 3, suitKey: 'hearts' }]);
+      return;
     }
 
     // Dòng điện gắn vào lá 2, tự mất khi lá bài rời bàn

@@ -647,6 +647,13 @@
     return plays.length > 0;
   }
 
+  // Thời gian (ms) để hiệu ứng của bộ bài chạy xong; máy chờ hết mới đánh tiếp
+  function effectDuration(combo) {
+    const hasPicture = combo.cards.some((c) => c.rank >= 8 && c.rank < 12); // J, Q, K, A
+    if (hasPicture) return 2600;
+    return ['three_pair_seq', 'four_kind', 'four_pair_seq'].includes(combo.type) ? 1500 : 0;
+  }
+
   return {
     RANKS,
     RANK_KEYS,
@@ -658,6 +665,7 @@
     createCard,
     createDeck,
     shuffleDeck,
+    effectDuration,
     sortByValue,
     sortByGroup,
     isTwoCard,

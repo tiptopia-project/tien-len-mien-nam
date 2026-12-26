@@ -44,8 +44,7 @@
       allowChop: true,
       allowInstantWin: true,
       require3SFirstGame: true,
-      allowCreateRoom: true,
-      allowEmotes: true
+      allowCreateRoom: true
     },
     botNames: ['Út Miền Tây', 'Hai Lúa', 'Tư Bến Tre', 'Ba Cần Thơ', 'Năm Vĩnh Long', 'Sáu Đồng Tháp'],
     defaultStyleId: '',

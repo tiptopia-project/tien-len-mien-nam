@@ -568,7 +568,6 @@
     $('cfgAllowInstantWin').checked = config.defaultRules.allowInstantWin !== false;
     $('cfgRequire3S').checked = config.defaultRules.require3SFirstGame !== false;
     $('cfgAllowCreateRoom').checked = config.defaultRules.allowCreateRoom !== false;
-    $('cfgAllowEmotes').checked = config.defaultRules.allowEmotes !== false;
     $('cfgBotNames').value = (config.botNames || []).join('\n');
   }
 
@@ -579,7 +578,6 @@
     config.defaultRules.allowInstantWin = $('cfgAllowInstantWin').checked;
     config.defaultRules.require3SFirstGame = $('cfgRequire3S').checked;
     config.defaultRules.allowCreateRoom = $('cfgAllowCreateRoom').checked;
-    config.defaultRules.allowEmotes = $('cfgAllowEmotes').checked;
 
     const names = $('cfgBotNames')
       .value.split('\n')
@@ -807,7 +805,6 @@
       'cfgAllowInstantWin',
       'cfgRequire3S',
       'cfgAllowCreateRoom',
-      'cfgAllowEmotes',
       'cfgBotNames'
     ].forEach((id) => {
       $(id).addEventListener('input', () => markDirty(true));

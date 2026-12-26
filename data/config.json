@@ -11,8 +11,7 @@
     "allowChop": true,
     "allowInstantWin": true,
     "require3SFirstGame": true,
-    "allowCreateRoom": true,
-    "allowEmotes": true
+    "allowCreateRoom": true
   },
   "botNames": [
     "Út Miền Tây",

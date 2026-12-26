@@ -145,7 +145,7 @@
     ensureContext();
     if (!ctx) return;
     const t = ctx.currentTime;
-    const length = Math.floor(ctx.sampleRate * 1.4);
+    const length = Math.floor(ctx.sampleRate * 2.2);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
@@ -156,11 +156,11 @@
     filter.type = 'bandpass';
     filter.Q.value = 2.5;
     filter.frequency.setValueAtTime(300, t);
-    filter.frequency.exponentialRampToValueAtTime(1400, t + 0.6);
-    filter.frequency.exponentialRampToValueAtTime(350, t + 1.4);
+    filter.frequency.exponentialRampToValueAtTime(1400, t + 0.9);
+    filter.frequency.exponentialRampToValueAtTime(350, t + 2.2);
     gain.gain.setValueAtTime(0.001, t);
-    gain.gain.exponentialRampToValueAtTime(0.3, t + 0.5);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+    gain.gain.exponentialRampToValueAtTime(0.3, t + 0.7);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
     source.connect(filter).connect(gain).connect(ctx.destination);
     source.start(t);
   }

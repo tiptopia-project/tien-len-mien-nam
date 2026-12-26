@@ -24,7 +24,6 @@
   let isDraggingSelect = false;
   let dragTargetState = true;
   let dragSeenIds = new Set();
-  let activeEmotes = new Map(); // seatIndex -> { text, timeoutId }
 
   // Load saved profile
   const savedProfile = (() => {
@@ -173,9 +172,6 @@
           setTimeout(() => showResultsModal(state), wait);
         }
       }
-    },
-    onEmote(evt) {
-      showSeatBubble(evt.seatIndex, evt.text);
     },
     onError(msg) {
       Audio.sfxError();
@@ -411,13 +407,6 @@
           <div class="seat-score">${me.score >= 0 ? '+' : ''}${me.score} điểm${me.finishRank ? ` • Về #${me.finishRank}` : ''}</div>
         </div>
       `;
-      const activeBubble = activeEmotes.get(myIdx);
-      if (activeBubble) {
-        const b = document.createElement('div');
-        b.className = 'seat-bubble';
-        b.textContent = activeBubble.text;
-        selfBadge.appendChild(b);
-      }
     }
 
     // Center table cards
@@ -445,7 +434,7 @@
           comboWrap.appendChild(el);
         });
         fitTableCards();
-        window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId);
+        window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId, shown.type);
       }
     }
 
@@ -495,13 +484,6 @@
       </div>
     `;
 
-    const bubble = activeEmotes.get(seatIdx);
-    if (bubble) {
-      const bEl = document.createElement('div');
-      bEl.className = 'seat-bubble';
-      bEl.textContent = bubble.text;
-      cardBox.appendChild(bEl);
-    }
     container.appendChild(cardBox);
 
     if (seat.cardCount > 0) {
@@ -536,6 +518,29 @@
     return Rules.sortByValue(hand);
   }
 
+  // Huy hiệu thay chỗ bài trên tay khi đã về Nhất (vàng) hoặc Nhì (bạc)
+  function rankBadgeHtml(rank) {
+    const [label, light, mid, dark] =
+      rank === 1 ? ['NHẤT', '#fff6c2', '#f5b92e', '#8a5200'] : ['NHÌ', '#ffffff', '#b9c6d6', '#4d5b70'];
+    return `
+      <svg class="rank-badge" viewBox="0 0 240 160" role="img" aria-label="Về ${label}" style="--glow:${mid}">
+        <defs>
+          <linearGradient id="rankMetal" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="${light}"/><stop offset=".45" stop-color="${mid}"/>
+            <stop offset=".62" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/>
+          </linearGradient>
+        </defs>
+        <g fill="url(#rankMetal)" stroke="${dark}" stroke-width="2.5" stroke-linejoin="round">
+          <circle cx="120" cy="68" r="62"/>
+          <circle cx="120" cy="68" r="50" fill="#0b1830"/>
+          <path d="M120 24l9 19 21 3-15 14 4 21-19-10-19 10 4-21-15-14 21-3z"/>
+          <path d="M14 92h212l-18 27 18 27H14l18-27z"/>
+        </g>
+        <text x="120" y="132" text-anchor="middle" font-size="38" font-weight="900" fill="${light}"
+          stroke="${dark}" stroke-width="5" paint-order="stroke" letter-spacing="3">${label}</text>
+      </svg>`;
+  }
+
   function renderHand(force) {
     const me = getViewerSeat();
     const wrap = $('handCards');
@@ -552,6 +557,16 @@
       if (!validIdSet.has(id)) selectedIds.delete(id);
     }
 
+    // Hết bài và về Nhất/Nhì: hiện huy hiệu. Chỉ vẽ một lần để hiệu ứng không chạy lại
+    if (hand.length === 0 && (me.finishRank === 1 || me.finishRank === 2)) {
+      const badgeKey = `rank-${me.finishRank}`;
+      if (lastRenderedHandKey !== badgeKey) {
+        lastRenderedHandKey = badgeKey;
+        wrap.innerHTML = rankBadgeHtml(me.finishRank);
+      }
+      return;
+    }
+
     const styleId = CardStyles.getCurrentStyleId();
     const handKey = `${styleId}|${hand.map((c) => c.id).join(',')}`;
     // Avoid rebuilding player hand DOM on pass/emote/turn changes (just sync selection classes)
@@ -564,18 +579,6 @@
     }
     lastRenderedHandKey = handKey;
     wrap.innerHTML = '';
-
-    // Dynamically adjust overlap to fit screen cleanly with zero horizontal scrollbar
-    const count = hand.length;
-    const availWidth = Math.min(window.innerWidth - 72, 900);
-    const cardW = window.innerWidth <= 760 ? 64 : 78;
-    let overlap = -26;
-    if (count > 1) {
-      const step = Math.min(cardW - 18, Math.max(20, (availWidth - cardW) / (count - 1)));
-      overlap = Math.floor(step - cardW);
-    }
-    wrap.style.setProperty('--card-overlap', `${overlap}px`);
-    wrap.style.setProperty('--card-overlap-mobile', `${overlap}px`);
 
     hand.forEach((card, idx) => {
       const el = CardStyles.createCardElement(card, {
@@ -602,6 +605,20 @@
 
       wrap.appendChild(el);
     });
+    layoutHand();
+  }
+
+  // Xếp chồng bài trên tay vừa khít bề ngang, theo kích thước thật của lá
+  function layoutHand() {
+    const wrap = $('handCards');
+    const count = wrap.children.length;
+    if (count < 2) return;
+    const cardW = wrap.firstElementChild.offsetWidth || 78;
+    const availWidth = Math.min(window.innerWidth - 48, 1000);
+    const step = Math.min(cardW * 0.72, (availWidth - cardW) / (count - 1));
+    const overlap = `${Math.floor(step - cardW)}px`;
+    wrap.style.setProperty('--card-overlap', overlap);
+    wrap.style.setProperty('--card-overlap-mobile', overlap);
   }
 
   function toggleCardSelection(cardId, forceState) {
@@ -658,18 +675,6 @@
     btnPlay.disabled = !(check && check.ok && allowed);
   }
 
-  function showSeatBubble(seatIndex, text) {
-    if (activeEmotes.has(seatIndex)) {
-      clearTimeout(activeEmotes.get(seatIndex).timeoutId);
-    }
-    const timeoutId = setTimeout(() => {
-      activeEmotes.delete(seatIndex);
-      if (roomState && roomState.phase !== 'lobby') renderTable(roomState.game.currentTurn);
-    }, 3000);
-    activeEmotes.set(seatIndex, { text, timeoutId });
-    if (roomState && roomState.phase !== 'lobby') renderTable(roomState.game.currentTurn);
-  }
-
   // =========================================================
   // MODALS: Results & Card Style Studio
   // =========================================================
@@ -711,8 +716,7 @@
     strip.innerHTML = '';
     const sampleCards = [
       Rules.createCard(12, 3), // 2♥
-      Rules.createCard(11, 0), // A♠
-      Rules.createCard(9, 2)   // Q♦
+      Rules.createCard(11, 0)  // A♠
     ];
     sampleCards.forEach((c) => {
       strip.appendChild(CardStyles.createCardElement(c, { size: 'preview', styleId: cur.id }));
@@ -774,14 +778,11 @@
       }
     }
 
-    // Room creation & Emotes toggles
+    // Room creation toggle
     if (activeGameConfig.defaultRules) {
       const allowRoom = activeGameConfig.defaultRules.allowCreateRoom !== false;
       $('btnCreateRoom').disabled = !allowRoom;
       $('btnCreateRoom').title = allowRoom ? '' : 'Admin đang tạm khóa tạo bàn mới';
-      const allowEmotes = activeGameConfig.defaultRules.allowEmotes !== false;
-      const emoteWrap = document.querySelector('.emote-wrap');
-      if (emoteWrap) emoteWrap.classList.toggle('hidden', !allowEmotes);
     }
 
     renderStylePreviewStrip();
@@ -977,19 +978,6 @@
       selectedIds.clear();
       net.playCards(ids);
     });
-
-    // Emote popover
-    $('btnToggleEmote').addEventListener('click', (e) => {
-      e.stopPropagation();
-      $('emotePopover').classList.toggle('hidden');
-    });
-    document.querySelectorAll('.emote-opt').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        net.sendEmote(btn.dataset.text);
-        $('emotePopover').classList.add('hidden');
-      });
-    });
-    document.addEventListener('click', () => $('emotePopover').classList.add('hidden'));
 
     // Style & Rules modals
     ['btnOpenStyleLobby', 'btnChangeStyleStrip'].forEach((id) => {
