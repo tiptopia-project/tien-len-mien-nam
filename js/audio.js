@@ -65,6 +65,65 @@
     src.start();
   }
 
+  // Âm thanh từ file: default / saomadoduoc / nhaydi = combo hình, set1 = 1 heo, set2 = từ 2 heo và chặt heo, chientruong = không thể cản, rank1 / rank2 = về nhất / nhì
+  const CLIPS = {};
+  const playing = {};
+  const startedAt = {};
+  ['default', 'saomadoduoc', 'nhaydi-ngan', 'set1', 'set2', 'chientruong', 'rank1', 'rank2'].forEach((name) => {
+    if (typeof fetch !== 'function') return;
+    // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
+    const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
+    data.catch(() => {});
+    CLIPS[name] = { data, buffer: null };
+  });
+
+  function playClip(name) {
+    const clip = CLIPS[name];
+    if (muted || !clip) return;
+    const ac = ensureContext();
+    if (!ac) return;
+    if (name === 'chientruong') {
+      Object.keys(playing).forEach((key) => {
+        if (!key.startsWith('rank')) playing[key].stop();
+      });
+    }
+    // Cùng một nước đánh có thể gọi 2 lần (chặt + hiệu ứng lá bài): chỉ phát 1 lần
+    const now = Date.now();
+    if (now - (startedAt[name] || 0) < 600) return;
+    startedAt[name] = now;
+    if (!clip.buffer) {
+      clip.buffer = clip.data.then((d) => new Promise((ok, fail) => ac.decodeAudioData(d, ok, fail)));
+    }
+    clip.buffer
+      .then((buffer) => {
+        // rank1 chỉ bị tắt khi rank2 phát; rank2 thì không âm nào tắt được
+        if (name === 'rank2' && playing.rank1) playing.rank1.stop();
+        else if (!name.startsWith('rank') && playing[name]) playing[name].stop();
+        const source = ac.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ac.destination);
+        source.start();
+        playing[name] = source;
+      })
+      .catch(() => {});
+  }
+
+  // Combo hình không có heo: sảnh tới A, đôi / 3 lá A, còn lại
+  function sfxPicture(cards, comboType) {
+    const hasAce = cards.some((c) => c.rank === 11);
+    if (comboType === 'straight' && hasAce) playClip('saomadoduoc');
+    else if ((comboType === 'pair' || comboType === 'triple') && hasAce) playClip('nhaydi-ngan');
+    else playClip('default');
+  }
+
+  function sfxTwo(count) {
+    playClip(count > 1 ? 'set2' : 'set1');
+  }
+
+  function sfxRank(rank) {
+    playClip(`rank${rank}`);
+  }
+
   function sfxSelect() {
     playTone(540, 0.055, 'triangle', 0.04, 660);
   }
@@ -92,11 +151,11 @@
   }
 
   function sfxChop() {
-    // Dramatic moonlight slash + resonant gong hit
-    playNoiseBurst(0.28, 2200, 0.14);
-    playTone(145, 0.48, 'sawtooth', 0.09, 68);
-    setTimeout(() => playTone(520, 0.35, 'triangle', 0.08, 780), 40);
-    setTimeout(() => playTone(1040, 0.42, 'sine', 0.05, 920), 110);
+    playClip('set2');
+  }
+
+  function sfxUnstoppable() {
+    playClip('chientruong');
   }
 
   function sfxWin() {
@@ -121,50 +180,6 @@
     playTone(200, 0.12, 'sawtooth', 0.04, 150);
   }
 
-  // Tiếng sấm: nhiễu trắng tắt dần, lọc còn âm trầm
-  function sfxThunder() {
-    ensureContext();
-    if (!ctx) return;
-    const length = Math.floor(ctx.sampleRate * 1.1);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.5);
-    const source = ctx.createBufferSource();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-    source.buffer = buffer;
-    filter.type = 'lowpass';
-    filter.frequency.value = 900;
-    gain.gain.value = 0.35;
-    source.connect(filter).connect(gain).connect(ctx.destination);
-    source.start();
-  }
-
-  // Tiếng gió: nhiễu trắng qua bộ lọc dải, tần số dâng lên rồi hạ xuống
-  function sfxWind() {
-    ensureContext();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const length = Math.floor(ctx.sampleRate * 2.2);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
-    const source = ctx.createBufferSource();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-    source.buffer = buffer;
-    filter.type = 'bandpass';
-    filter.Q.value = 2.5;
-    filter.frequency.setValueAtTime(300, t);
-    filter.frequency.exponentialRampToValueAtTime(1400, t + 0.9);
-    filter.frequency.exponentialRampToValueAtTime(350, t + 2.2);
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.exponentialRampToValueAtTime(0.3, t + 0.7);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
-    source.connect(filter).connect(gain).connect(ctx.destination);
-    source.start(t);
-  }
-
   function setMuted(val) {
     muted = Boolean(val);
     try {
@@ -184,8 +199,6 @@
   root.TLMN.Audio = {
     isMuted: () => muted,
     setMuted,
-    sfxThunder,
-    sfxWind,
     toggleMute,
     unlock,
     sfxSelect,
@@ -193,6 +206,10 @@
     sfxDeal,
     sfxPass,
     sfxChop,
+    sfxUnstoppable,
+    sfxPicture,
+    sfxRank,
+    sfxTwo,
     sfxWin,
     sfxLose,
     sfxYourTurn,

@@ -61,7 +61,7 @@
   }
 
   // twos: các quân 2 vừa đánh, mỗi quân cho tia sét màu riêng
-  function thunder(twos) {
+  function thunder(twos, soundCount) {
     const ordered = twos.slice().sort((a, b) => b.suit - a.suit);
     const layer = document.createElement('div');
     layer.className = 'fx-thunder';
@@ -78,13 +78,18 @@
     layer.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${bolts}</svg>`;
     document.body.appendChild(layer);
     setTimeout(() => layer.remove(), 900);
-    if (root.TLMN.Audio.sfxThunder) root.TLMN.Audio.sfxThunder();
+    if (soundCount) root.TLMN.Audio.sfxTwo(soundCount);
   }
 
   // Các "hàng" được chớp sét đỏ giống 2 cơ
   const BOMB_TYPES = ['three_pair_seq', 'four_kind', 'four_pair_seq'];
 
-  function play(cards, elements, styleId, comboType) {
+  // Cao hơn khung người chơi (z-index 10) và thanh trên/dưới (20), thấp hơn sấm sét (60).
+  // Chỉ áp dụng trong lúc hiệu ứng chạy, xong thì lá bài tự về lớp bình thường.
+  const OVER_SEATS = 30;
+
+  // silent: nước đánh "Không thể cản", nhường tiếng cho âm thanh riêng của nó
+  function play(cards, elements, styleId, comboType, silent) {
     const isBomb = BOMB_TYPES.includes(comboType);
     const style = root.TLMN.CardStyles.getStyles().find((s) => s.id === styleId);
     if (!style || style.isBuiltin) return;
@@ -93,7 +98,7 @@
     // Mọi quân có ảnh (trừ quân 2) cùng hiện to kèm viền xanh lá rồi nhỏ dần
     const pictured = elements.filter((_, i) => cards[i].rank < 12 && style.cards[cards[i].id]);
     if (pictured.length) {
-      if (!isBomb && root.TLMN.Audio.sfxWind) root.TLMN.Audio.sfxWind();
+      if (!silent && !isBomb && comboType !== 'single' && !cards.some((c) => c.rank === 12)) root.TLMN.Audio.sfxPicture(cards, comboType);
       // Sảnh có hình: phóng to cả lá số cùng lúc; sảnh dài thì phóng ít lại để không tràn màn hình
       const zoomed = comboType === 'straight' ? elements : pictured;
       const first = zoomed[0];
@@ -108,9 +113,9 @@
       const centers = zoomed.map((el) => el.offsetLeft + el.offsetWidth / 2);
       const mid = (centers[0] + centers[centers.length - 1]) / 2;
       zoomed.forEach((el, i) => {
-        const big = { scale: `${zoom}`, translate: `${(centers[i] - mid) * (zoom - 1)}px`, boxShadow: glow, zIndex: 5 };
+        const big = { scale: `${zoom}`, translate: `${(centers[i] - mid) * (zoom - 1)}px`, boxShadow: glow, zIndex: OVER_SEATS };
         el.animate(
-          [big, Object.assign({ offset: 0.35 }, big), { scale: '1', translate: '0px', boxShadow: none, zIndex: 5 }],
+          [big, Object.assign({ offset: 0.35 }, big), { scale: '1', translate: '0px', boxShadow: none, zIndex: OVER_SEATS }],
           { duration: 1200, easing: 'ease-in-out' }
         );
       });
@@ -120,7 +125,7 @@
 
     if (isBomb) {
       elements.forEach((el) => electrify(el, BOLT_COLORS.hearts[0]));
-      thunder([{ suit: 3, suitKey: 'hearts' }]);
+      thunder([{ suit: 3, suitKey: 'hearts' }], silent ? 0 : 2); // hàng dùng tiếng chặt heo
       return;
     }
 
@@ -129,7 +134,7 @@
       if (c.rank === 12) electrify(elements[i], BOLT_COLORS[c.suitKey][0]);
     });
     const twos = cards.filter((c) => c.rank === 12);
-    if (twos.length) thunder(twos);
+    if (twos.length) thunder(twos, silent ? 0 : twos.length);
   }
 
   root.TLMN.Effects = { play };

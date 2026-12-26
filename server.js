@@ -124,6 +124,7 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
@@ -1165,7 +1166,7 @@ const server = http.createServer(async (req, res) => {
     // Ảnh lưu cache 7 ngày; HTML/CSS/JS luôn hỏi lại server, không đổi thì trả 304
     const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
     const headers = {
-      'Cache-Control': /^\.(png|jpe?g|webp|svg|ico|gif)$/.test(ext) ? 'public, max-age=604800' : 'no-cache',
+      'Cache-Control': /^\.(png|jpe?g|webp|svg|ico|gif|mp3)$/.test(ext) ? 'public, max-age=604800' : 'no-cache',
       ETag: etag,
       'Last-Modified': stat.mtime.toUTCString()
     };

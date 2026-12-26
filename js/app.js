@@ -133,6 +133,7 @@
       const prevPhase = roomState ? roomState.phase : null;
       const prevTurn = roomState && roomState.game ? roomState.game.currentTurn : null;
       roomState = state;
+      playRankSound(prevPhase, state);
       closeModal('modalInvite');
 
       // If quickPlayVsAI created an online room, start it immediately
@@ -179,6 +180,7 @@
     },
     onLeftRoom() {
       roomState = null;
+      heardRanks = { round: -1, count: 0 };
       selectedIds.clear();
       lastRenderedTableKey = null; // ép vẽ lại bàn, kể cả khi bàn trống
       lastRenderedHandKey = '';
@@ -241,6 +243,20 @@
   }
 
   // Handle SFX and dramatic banners for latest game event
+  // Số người đã về ở ván hiện tại, để biết lúc nào có người mới về nhất / nhì
+  let heardRanks = { round: -1, count: 0 };
+
+  function playRankSound(prevPhase, state) {
+    const g = state.game;
+    if (state.phase === 'lobby' || !g) return;
+    const count = g.instantWin ? 1 : g.finishedOrder.length;
+    const before = heardRanks.round === state.roundNumber ? heardRanks.count : 0;
+    heardRanks = { round: state.roundNumber, count };
+    // prevPhase rỗng = mới vào / kết nối lại giữa ván: không phát lại
+    if (!prevPhase || count <= before) return;
+    if (count <= 2) Audio.sfxRank(count);
+  }
+
   function handleLastEventSound() {
     const g = roomState && roomState.game;
     if (!g || !g.lastEvent || g.lastEvent.ts === lastEventTs) return;
@@ -281,7 +297,7 @@
   // Nếu vừa chặt vừa không thể cản thì chiếu lần lượt hai hiệu ứng
   function showUnstoppable(ev) {
     const show = () => {
-      Audio.sfxChop();
+      Audio.sfxUnstoppable();
       showDramaticBanner('KHÔNG THỂ CẢN!', ev.unstoppable, '#ff8a6b');
     };
     if (ev.kind === 'chop') showUnstoppable._timer = setTimeout(show, 1900);
@@ -298,10 +314,9 @@
     $('lobbyRoomCode').textContent = roomState.code;
 
     const notice = $('lobbyModeNotice');
-    if (net.getMode() === 'online') {
-      notice.innerHTML =
-        'Đang kết nối <strong>Trực tuyến</strong>. Chia sẻ mã bàn hoặc link cho bạn bè cùng mạng Wi-Fi để vào chơi chung!';
-    } else {
+    // Trực tuyến thì không cần dòng nhắc, ẩn luôn cả khung
+    notice.style.display = net.getMode() === 'online' ? 'none' : '';
+    if (net.getMode() !== 'online') {
       notice.innerHTML =
         'Đang ở chế độ <strong>Offline / Local</strong>. Bạn có thể bấm <em>+ Thêm máy</em> để chơi ngay, hoặc mở bàn bằng <code>node server.js</code> để chơi cùng bạn bè qua mạng.';
     }
@@ -434,7 +449,8 @@
           comboWrap.appendChild(el);
         });
         fitTableCards();
-        window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId, shown.type);
+        const unstoppable = Boolean(g.lastEvent && g.lastEvent.unstoppable);
+        window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId, shown.type, unstoppable);
       }
     }
 
