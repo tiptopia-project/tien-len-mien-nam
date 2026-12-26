@@ -850,7 +850,7 @@ function scheduleBotIfNeeded(room) {
     } else if (room.game.tableCombo) {
       applyPass(room, seatIdx);
     }
-  }, Math.max(bannerDelay(room) + 750 + Math.floor(Math.random() * 450), (room.game.fxUntil || 0) - Date.now()));
+  }, Math.max(bannerDelay(room) + 1400 + Math.floor(Math.random() * 200), (room.game.fxUntil || 0) - Date.now()));
 }
 
 function handleLeaveRoom(client) {

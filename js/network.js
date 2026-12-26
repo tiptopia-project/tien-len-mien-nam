@@ -702,7 +702,7 @@
         } else if (localRoom.game.tableCombo) {
           localApplyPass(localRoom, seatIdx);
         }
-      }, Math.max(bannerDelay(room) + 720 + Math.floor(Math.random() * 480), (room.game.fxUntil || 0) - Date.now()));
+      }, Math.max(bannerDelay(room) + 1400 + Math.floor(Math.random() * 200), (room.game.fxUntil || 0) - Date.now()));
     }
 
     // =========================================================
