@@ -19,8 +19,8 @@
 }
 
 .playing-card.card-size-table {
-  --cw: 72px;
-  --ch: 104px;
+  --cw: clamp(72px, min(22vw, 14vh), 128px);
+  --ch: calc(var(--cw) * 1.44);
   border-radius: 9px;
   cursor: default;
 }
@@ -127,7 +127,7 @@
 }
 
 .card-size-table .corner-rank {
-  font-size: 14px;
+  font-size: calc(var(--cw) * 0.21);
 }
 
 .card-size-preview .corner-rank {
@@ -141,8 +141,8 @@
 }
 
 .card-size-table .corner-suit {
-  width: 10px;
-  height: 10px;
+  width: calc(var(--cw) * 0.15);
+  height: calc(var(--cw) * 0.15);
 }
 
 .card-size-preview .corner-suit {
@@ -167,8 +167,8 @@
 }
 
 .card-size-table .center-suit-main {
-  width: 28px;
-  height: 28px;
+  width: calc(var(--cw) * 0.4);
+  height: calc(var(--cw) * 0.4);
 }
 
 .card-size-preview .center-suit-main {
@@ -214,7 +214,7 @@
 }
 
 .card-size-table .court-letter {
-  font-size: 16px;
+  font-size: calc(var(--cw) * 0.24);
 }
 
 .card-size-preview .court-letter {
@@ -269,7 +269,6 @@
 .playing-card.selected {
   transform: translateY(-22px) scale(1.03) !important;
   box-shadow: 0 18px 34px rgba(0, 0, 0, 0.7), 0 0 0 2.5px #f6b856, 0 0 22px rgba(246, 184, 86, 0.55);
-  z-index: 60 !important;
 }
 
 .playing-card.hinted:not(.selected) {
@@ -279,11 +278,6 @@
 
 .playing-card.disabled {
   filter: brightness(0.72) saturate(0.75);
-}
-
-.hand-cards .playing-card:hover:not(.selected) {
-  transform: translateY(-12px);
-  z-index: 50 !important;
 }
 
 /* =========================================================

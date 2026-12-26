@@ -2,16 +2,12 @@
   'use strict';
 
   const STORAGE_MUTE = 'tlmn_audio_muted_v1';
-  const STORAGE_AMBIENT = 'tlmn_ambient_enabled_v1';
 
   let ctx = null;
   let muted = false;
-  let ambientEnabled = false;
-  let ambientNodes = null;
 
   try {
     muted = localStorage.getItem(STORAGE_MUTE) === '1';
-    ambientEnabled = localStorage.getItem(STORAGE_AMBIENT) === '1';
   } catch (_) {}
 
   function ensureContext() {
@@ -129,64 +125,11 @@
     playTone(200, 0.12, 'sawtooth', 0.04, 150);
   }
 
-  function startAmbient() {
-    if (muted || ambientNodes) return;
-    const ac = ensureContext();
-    if (!ac) return;
-    // Soft night river gentle water noise (lowpass pink-ish hum)
-    const length = ac.sampleRate * 3;
-    const buffer = ac.createBuffer(1, length, ac.sampleRate);
-    const data = buffer.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < length; i++) {
-      const white = Math.random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 2.2;
-    }
-    const noise = ac.createBufferSource();
-    noise.buffer = buffer;
-    noise.loop = true;
-
-    const filter = ac.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 340;
-
-    const lfo = ac.createOscillator();
-    const lfoGain = ac.createGain();
-    lfo.frequency.value = 0.16;
-    lfoGain.gain.value = 110;
-    lfo.connect(lfoGain);
-    lfoGain.connect(filter.frequency);
-
-    const masterGain = ac.createGain();
-    masterGain.gain.value = 0.055;
-
-    noise.connect(filter);
-    filter.connect(masterGain);
-    masterGain.connect(ac.destination);
-
-    noise.start();
-    lfo.start();
-    ambientNodes = { noise, lfo, masterGain };
-  }
-
-  function stopAmbient() {
-    if (!ambientNodes) return;
-    try {
-      ambientNodes.noise.stop();
-      ambientNodes.lfo.stop();
-      ambientNodes.masterGain.disconnect();
-    } catch (_) {}
-    ambientNodes = null;
-  }
-
   function setMuted(val) {
     muted = Boolean(val);
     try {
       localStorage.setItem(STORAGE_MUTE, muted ? '1' : '0');
     } catch (_) {}
-    if (muted) stopAmbient();
-    else if (ambientEnabled) startAmbient();
     return muted;
   }
 
@@ -194,27 +137,14 @@
     return setMuted(!muted);
   }
 
-  function toggleAmbient() {
-    ambientEnabled = !ambientEnabled;
-    try {
-      localStorage.setItem(STORAGE_AMBIENT, ambientEnabled ? '1' : '0');
-    } catch (_) {}
-    if (ambientEnabled && !muted) startAmbient();
-    else stopAmbient();
-    return ambientEnabled;
-  }
-
   function unlock() {
     ensureContext();
-    if (ambientEnabled && !muted) startAmbient();
   }
 
   root.TLMN.Audio = {
     isMuted: () => muted,
-    isAmbientEnabled: () => ambientEnabled,
     setMuted,
     toggleMute,
-    toggleAmbient,
     unlock,
     sfxSelect,
     sfxCardPlay,

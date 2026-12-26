@@ -11,7 +11,6 @@
   let activeGameConfig = SharedConfig ? SharedConfig.cloneDefaults() : null;
 
   const STORAGE_PROFILE = 'tlmn_player_profile_v1';
-  const STORAGE_DIFF = 'tlmn_ai_difficulty_v1';
 
   // State
   let atmosphere = null;
@@ -27,7 +26,7 @@
   let dragSeenIds = new Set();
   let activeEmotes = new Map(); // seatIndex -> { text, timeoutId }
 
-  // Load saved profile & difficulty
+  // Load saved profile
   const savedProfile = (() => {
     try {
       const p = JSON.parse(localStorage.getItem(STORAGE_PROFILE) || '{}');
@@ -38,15 +37,6 @@
       };
     } catch (_) {
       return { name: '', avatar: '😊' };
-    }
-  })();
-
-  let selectedDifficulty = (() => {
-    try {
-      const d = localStorage.getItem(STORAGE_DIFF);
-      return ['easy', 'medium', 'hard'].includes(d) ? d : 'medium';
-    } catch (_) {
-      return 'medium';
     }
   })();
 
@@ -154,7 +144,7 @@
       } else {
         if (prevPhase !== 'playing' && state.phase === 'playing') {
           selectedIds.clear();
-          lastRenderedTableKey = '';
+          lastRenderedTableKey = null; // ép vẽ lại bàn, kể cả khi bàn trống
           lastRenderedHandKey = '';
           closeModal('modalResults');
           Audio.sfxDeal();
@@ -179,7 +169,7 @@
     onLeftRoom() {
       roomState = null;
       selectedIds.clear();
-      lastRenderedTableKey = '';
+      lastRenderedTableKey = null; // ép vẽ lại bàn, kể cả khi bàn trống
       lastRenderedHandKey = '';
       closeModal('modalResults');
       showView('viewHome');
@@ -350,8 +340,6 @@
     const g = roomState.game;
     const myIdx = getViewerSeatIndex();
 
-    $('hudRoomCode').textContent = roomState.code;
-    $('hudRoundNum').textContent = String(roomState.roundNumber || 1);
 
     // Notify subtle chime when it becomes viewer's turn
     if (prevTurn !== null && prevTurn !== myIdx && g.currentTurn === myIdx && roomState.phase === 'playing') {
@@ -390,13 +378,8 @@
       }
     }
 
-    // Center table cards & status text
-    $('tableEventText').textContent =
-      (g.lastEvent && g.lastEvent.text) ||
-      (g.currentTurn === myIdx ? 'Lượt của bạn!' : `Lượt của ${roomState.seats[g.currentTurn].name}`);
-
+    // Center table cards
     const comboWrap = $('tableComboCards');
-    const comboLabel = $('tableComboLabel');
     const styleId = CardStyles.getCurrentStyleId();
     const tableKey =
       g.tableCombo && g.tableCombo.cards && g.tableCombo.cards.length > 0
@@ -416,15 +399,38 @@
           el.style.transform = `rotate(${tilt}deg)`;
           comboWrap.appendChild(el);
         });
-        comboLabel.textContent = g.tableCombo.label;
-        comboLabel.classList.remove('hidden');
-      } else {
-        comboLabel.classList.add('hidden');
+        fitTableCards();
       }
     }
 
     renderHand();
     updateActionControls();
+  }
+
+  // Xếp chồng các lá đánh ra sao cho sảnh dài vẫn nằm gọn trong bàn
+  function fitTableCards() {
+    const wrap = $('tableComboCards');
+    const cards = Array.from(wrap.children);
+    if (cards.length < 2) return;
+    // Đo lại từ kích thước gốc (khi đổi cỡ màn hình)
+    for (const el of cards) {
+      el.style.removeProperty('--cw');
+      el.style.removeProperty('--ch');
+    }
+    const cardW = cards[0].offsetWidth;
+    const avail = wrap.clientWidth - 12;
+    let w = cardW;
+    let step = Math.min(w * 0.66, (avail - w) / (cards.length - 1));
+    // Màn hình hẹp: thu nhỏ lá bài để vẫn đọc được số
+    if (step < w * 0.3) {
+      w = avail / (1 + 0.3 * (cards.length - 1));
+      step = w * 0.3;
+      for (const el of cards) {
+        el.style.setProperty('--cw', `${w}px`);
+        el.style.setProperty('--ch', `${w * 1.44}px`);
+      }
+    }
+    for (let i = 1; i < cards.length; i++) cards[i].style.marginLeft = `${step - w}px`;
   }
 
   function renderOpponentSeat(container, seat, seatIdx, g) {
@@ -472,11 +478,6 @@
       const tag = document.createElement('div');
       tag.className = 'seat-action-tag pass';
       tag.textContent = 'Bỏ lượt';
-      container.appendChild(tag);
-    } else if (seat.lastActionText) {
-      const tag = document.createElement('div');
-      tag.className = 'seat-action-tag';
-      tag.textContent = seat.lastActionText;
       container.appendChild(tag);
     }
   }
@@ -550,21 +551,6 @@
         toggleCardSelection(card.id, dragTargetState);
       });
 
-      // Double-click shortcut: play single card immediately if legal
-      el.addEventListener('dblclick', () => {
-        if (!isMyTurn()) return;
-        const g = roomState.game;
-        const check = Rules.validatePlay([card], g.tableCombo, {
-          mustInclude3S: g.mustInclude3S,
-          allowChop: roomState.rules.allowChop,
-          hasPassedRound: me.passed
-        });
-        if (check.ok) {
-          selectedIds.clear();
-          net.playCards([card.id]);
-        }
-      });
-
       wrap.appendChild(el);
     });
   }
@@ -592,14 +578,12 @@
     const g = roomState && roomState.game;
     const me = getViewerSeat();
     const myTurn = isMyTurn();
-    const reasonEl = $('playHintReason');
     const btnPlay = $('btnPlay');
     const btnPass = $('btnPass');
 
     if (!g || !me || roomState.phase !== 'playing') {
       btnPlay.disabled = true;
       btnPass.disabled = true;
-      reasonEl.textContent = '';
       return;
     }
 
@@ -621,41 +605,8 @@
 
     btnPass.disabled = !myTurn || !g.tableCombo;
 
-    if (myTurn) {
-      if (selected.length === 0) {
-        btnPlay.disabled = true;
-        reasonEl.className = 'play-hint-reason';
-        reasonEl.textContent = g.mustInclude3S
-          ? 'Lượt của bạn — ván đầu phải đánh có lá 3♠'
-          : g.tableCombo
-          ? 'Lượt của bạn — chọn bài để đè hoặc Bỏ lượt'
-          : 'Bạn đang cầm cái — chọn bộ bài để mở vòng';
-      } else if (check && check.ok) {
-        btnPlay.disabled = false;
-        reasonEl.className = 'play-hint-reason ok';
-        reasonEl.textContent = check.isChop
-          ? `🔥 ${check.chopText || `Chặt bằng ${check.combo.label}!`}`
-          : `✓ Hợp lệ: ${check.combo.label}`;
-      } else {
-        btnPlay.disabled = true;
-        reasonEl.className = 'play-hint-reason err';
-        reasonEl.textContent = (check && check.reason) || 'Bộ bài chưa hợp lệ';
-      }
-    } else if (canCutIn) {
-      reasonEl.className = 'play-hint-reason ok';
-      if (check && check.ok && check.combo.type === 'four_pair_seq') {
-        btnPlay.disabled = false;
-        reasonEl.textContent = '⚡ Bấm Đánh bài để CẮT VÒNG bằng 4 Đôi Thông!';
-      } else {
-        btnPlay.disabled = true;
-        reasonEl.textContent = '⚡ Bạn có 4 Đôi Thông — có thể cắt vòng ngay!';
-      }
-    } else {
-      btnPlay.disabled = true;
-      reasonEl.className = 'play-hint-reason';
-      const curSeat = roomState.seats[g.currentTurn];
-      reasonEl.textContent = curSeat ? `Đang chờ ${curSeat.name} đánh...` : '';
-    }
+    const allowed = myTurn || (canCutIn && check && check.combo && check.combo.type === 'four_pair_seq');
+    btnPlay.disabled = !(check && check.ok && allowed);
   }
 
   function showSeatBubble(seatIndex, text) {
@@ -785,14 +736,6 @@
       }
     }
 
-    // Default difficulty (if user hasn't explicitly chosen one)
-    if (!localStorage.getItem(STORAGE_DIFF) && activeGameConfig.defaultRules && activeGameConfig.defaultRules.difficulty) {
-      selectedDifficulty = activeGameConfig.defaultRules.difficulty;
-      document.querySelectorAll('#homeDifficultyGroup .seg-btn').forEach((b) => {
-        b.classList.toggle('active', b.dataset.diff === selectedDifficulty);
-      });
-    }
-
     // Room creation & Emotes toggles
     if (activeGameConfig.defaultRules) {
       const allowRoom = activeGameConfig.defaultRules.allowCreateRoom !== false;
@@ -844,19 +787,11 @@
 
   function syncAudioButtons() {
     const muted = Audio.isMuted();
-    const amb = Audio.isAmbientEnabled();
-    ['btnMuteHome', 'btnMuteLobby', 'btnMuteTable'].forEach((id) => {
+    ['btnMuteHome', 'btnMuteLobby'].forEach((id) => {
       const el = $(id);
       if (el) {
         el.textContent = muted ? '🔇' : '🔊';
         el.classList.toggle('active', !muted);
-      }
-    });
-    ['btnAmbientHome', 'btnAmbientTable'].forEach((id) => {
-      const el = $(id);
-      if (el) {
-        el.classList.toggle('active', amb && !muted);
-        el.title = amb ? 'Tắt tiếng sông đêm' : 'Bật tiếng sông đêm';
       }
     });
   }
@@ -873,12 +808,15 @@
 
     // Re-render hand overlap on resize
     window.addEventListener('resize', () => {
-      if (roomState && roomState.phase === 'playing') renderHand(true);
+      if (roomState && roomState.phase === 'playing') {
+        renderHand(true);
+        fitTableCards();
+      }
     });
 
     // React to card style changes anywhere in the app
     window.addEventListener('tlmn:cardstylechange', () => {
-      lastRenderedTableKey = '';
+      lastRenderedTableKey = null; // ép vẽ lại bàn, kể cả khi bàn trống
       lastRenderedHandKey = '';
       renderStylePreviewStrip();
       if (roomState && roomState.phase !== 'lobby') {
@@ -898,19 +836,6 @@
       });
     });
 
-    // Difficulty selector
-    document.querySelectorAll('#homeDifficultyGroup .seg-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.diff === selectedDifficulty);
-      btn.addEventListener('click', () => {
-        selectedDifficulty = btn.dataset.diff;
-        try {
-          localStorage.setItem(STORAGE_DIFF, selectedDifficulty);
-        } catch (_) {}
-        document.querySelectorAll('#homeDifficultyGroup .seg-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
-    });
-
     // Home primary actions
     $('btnQuickAI').addEventListener('click', () => {
       Audio.unlock();
@@ -919,8 +844,7 @@
       const res = net.quickPlayVsAI({
         allowChop: def.allowChop !== false,
         allowInstantWin: def.allowInstantWin !== false,
-        require3SFirstGame: def.require3SFirstGame !== false,
-        difficulty: selectedDifficulty
+        require3SFirstGame: def.require3SFirstGame !== false
       });
       if (res === 'online_pending') pendingAutoStartOnline = true;
     });
@@ -935,8 +859,7 @@
         rules: {
           allowChop: def.allowChop !== false,
           allowInstantWin: def.allowInstantWin !== false,
-          require3SFirstGame: def.require3SFirstGame !== false,
-          difficulty: selectedDifficulty
+          require3SFirstGame: def.require3SFirstGame !== false
         },
         fillBots: false
       });
@@ -1025,14 +948,11 @@
     document.addEventListener('click', () => $('emotePopover').classList.add('hidden'));
 
     // Style & Rules modals
-    ['btnOpenStyleHome', 'btnOpenStyleLobby', 'btnOpenStyleTable', 'btnChangeStyleStrip'].forEach((id) => {
+    ['btnOpenStyleHome', 'btnOpenStyleLobby', 'btnChangeStyleStrip'].forEach((id) => {
       $(id).addEventListener('click', () => {
         renderStyleGrid();
         openModal('modalStyle');
       });
-    });
-    ['btnOpenRulesHome', 'btnOpenRulesTable'].forEach((id) => {
-      $(id).addEventListener('click', () => openModal('modalRules'));
     });
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
@@ -1055,19 +975,11 @@
     });
 
     // Audio buttons
-    ['btnMuteHome', 'btnMuteLobby', 'btnMuteTable'].forEach((id) => {
+    ['btnMuteHome', 'btnMuteLobby'].forEach((id) => {
       $(id).addEventListener('click', () => {
         Audio.unlock();
         Audio.toggleMute();
         syncAudioButtons();
-      });
-    });
-    ['btnAmbientHome', 'btnAmbientTable'].forEach((id) => {
-      $(id).addEventListener('click', () => {
-        Audio.unlock();
-        const on = Audio.toggleAmbient();
-        syncAudioButtons();
-        showToast(on ? 'Đã bật tiếng sông đêm miền Tây 🌙' : 'Đã tắt tiếng sông đêm');
       });
     });
 
@@ -1075,10 +987,7 @@
     window.addEventListener('keydown', (e) => {
       if (!roomState || roomState.phase !== 'playing') return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault();
-        if (!$('btnPlay').disabled) $('btnPlay').click();
-      } else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+      if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
         if (!$('btnPass').disabled) $('btnPass').click();
       }
     });

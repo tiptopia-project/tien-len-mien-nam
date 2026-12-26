@@ -602,7 +602,6 @@
           .filter((s, i) => s && i !== seatIdx && s.hand.length > 0)
           .map((s) => s.hand.length);
         const move = AI.chooseMove(seat.hand, localRoom.game.tableCombo, {
-          difficulty: localRoom.rules.difficulty || 'medium',
           mustInclude3S: localRoom.game.mustInclude3S,
           allowChop: localRoom.rules.allowChop,
           hasPassedRound: seat.passed,
@@ -635,7 +634,7 @@
         roundNumber: 0,
         lastWinnerSeat: null,
         rules: Object.assign(
-          { allowChop: true, allowInstantWin: true, require3SFirstGame: true, difficulty: 'medium' },
+          { allowChop: true, allowInstantWin: true, require3SFirstGame: true },
           opts.rules || {}
         ),
         seats: [

@@ -256,8 +256,7 @@ function createRoomRecord(hostClient, options) {
     {
       allowChop: gameConfig.defaultRules.allowChop !== false,
       allowInstantWin: gameConfig.defaultRules.allowInstantWin !== false,
-      require3SFirstGame: gameConfig.defaultRules.require3SFirstGame !== false,
-      difficulty: gameConfig.defaultRules.difficulty || 'medium'
+      require3SFirstGame: gameConfig.defaultRules.require3SFirstGame !== false
     },
     (options && options.rules) || {}
   );
@@ -775,7 +774,6 @@ function scheduleBotIfNeeded(room) {
       .map((s) => s.hand.length);
 
     const move = AI.chooseMove(seat.hand, room.game.tableCombo, {
-      difficulty: room.rules.difficulty || 'medium',
       mustInclude3S: room.game.mustInclude3S,
       allowChop: room.rules.allowChop,
       hasPassedRound: seat.passed,

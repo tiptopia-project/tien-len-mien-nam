@@ -106,7 +106,6 @@
   function chooseMove(hand, tableCombo, context) {
     const ctx = Object.assign(
       {
-        difficulty: 'medium',
         mustInclude3S: false,
         allowChop: true,
         hasPassedRound: false,
@@ -126,18 +125,6 @@
     // Limit candidate scoring slightly on very open hands for speed
     const candidates = plays.length > 140 ? plays.slice(0, 140) : plays;
 
-    if (ctx.difficulty === 'easy') {
-      // Easy bot picks mostly lowest valid play or occasionally passes on high cards
-      const sortedByTop = candidates
-        .slice()
-        .sort((a, b) => a.combo.topValue - b.combo.topValue || b.combo.length - a.combo.length);
-      if (tableCombo && sortedByTop[0].combo.top.rank === 12 && hand.length > 5 && Math.random() < 0.45) {
-        return null;
-      }
-      const pickPool = sortedByTop.slice(0, Math.min(3, sortedByTop.length));
-      return pickPool[Math.floor(Math.random() * pickPool.length)].cards;
-    }
-
     const scored = candidates.map((p) => ({
       play: p,
       score: scorePlay(p, hand, tableCombo, ctx)
@@ -146,29 +133,22 @@
 
     const best = scored[0];
 
-    // Medium / Hard strategic pass: don't waste a high 2 or chop prematurely on a low round
+    // Strategic pass: don't waste a high 2 or chop prematurely on a low round
     if (tableCombo && !ctx.hasPassedRound && hand.length > 5) {
       const minOpp = Math.min(...ctx.opponentCounts);
       const isDesperate = minOpp <= 2;
       if (!isDesperate) {
-        if (ctx.difficulty === 'medium' && best.score < -130 && Math.random() < 0.65) {
-          return null;
-        }
-        if (ctx.difficulty === 'hard' && best.score < -110 && Math.random() < 0.8) {
+        if (best.score < -110 && Math.random() < 0.8) {
           return null;
         }
       }
-    }
-
-    if (ctx.difficulty === 'medium' && scored.length > 1 && Math.random() < 0.18) {
-      return scored[1].play.cards;
     }
 
     return best.play.cards;
   }
 
   function getHint(hand, tableCombo, context) {
-    const ctx = Object.assign({ difficulty: 'hard' }, context);
+    const ctx = Object.assign({}, context);
     const move = chooseMove(hand, tableCombo, ctx);
     if (move) return move;
     // Even if AI prefers passing strategically, hint button should still show the best legal play if any

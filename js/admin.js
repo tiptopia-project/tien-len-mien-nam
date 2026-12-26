@@ -461,7 +461,12 @@
       thumb.title = 'Bấm để tải / đổi ảnh lá bài này lên Cloudinary';
       if (url) {
         const img = document.createElement('img');
-        img.src = url;
+        // Ảnh xem trước dùng bản thu nhỏ, không tải ảnh gốc
+        img.src = url.replace(
+          /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)/,
+          '$1c_limit,w_240,h_346,f_auto,q_auto/'
+        );
+        img.loading = 'lazy';
         img.alt = slot.title;
         thumb.appendChild(img);
       } else {
@@ -566,7 +571,6 @@
     $('cfgRequire3S').checked = config.defaultRules.require3SFirstGame !== false;
     $('cfgAllowCreateRoom').checked = config.defaultRules.allowCreateRoom !== false;
     $('cfgAllowEmotes').checked = config.defaultRules.allowEmotes !== false;
-    $('cfgDifficulty').value = config.defaultRules.difficulty || 'medium';
     $('cfgBotNames').value = (config.botNames || []).join('\n');
   }
 
@@ -581,7 +585,6 @@
     config.defaultRules.require3SFirstGame = $('cfgRequire3S').checked;
     config.defaultRules.allowCreateRoom = $('cfgAllowCreateRoom').checked;
     config.defaultRules.allowEmotes = $('cfgAllowEmotes').checked;
-    config.defaultRules.difficulty = $('cfgDifficulty').value;
 
     const names = $('cfgBotNames')
       .value.split('\n')
@@ -804,7 +807,6 @@
       'cfgRequire3S',
       'cfgAllowCreateRoom',
       'cfgAllowEmotes',
-      'cfgDifficulty',
       'cfgBotNames'
     ].forEach((id) => {
       $(id).addEventListener('input', () => markDirty(true));

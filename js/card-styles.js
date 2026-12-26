@@ -106,6 +106,7 @@
     if (typeof document !== 'undefined') {
       document.body.dataset.cardStyle = getCurrentStyle().id;
     }
+    preloadCurrentStyle();
     window.dispatchEvent(new CustomEvent('tlmn:cardstylechange', { detail: getCurrentStyle() }));
   }
 
@@ -133,6 +134,7 @@
       localStorage.setItem(STORAGE_KEY, currentStyleId);
     } catch (_) {}
     document.body.dataset.cardStyle = currentStyleId;
+    preloadCurrentStyle();
     window.dispatchEvent(new CustomEvent('tlmn:cardstylechange', { detail: found }));
     return true;
   }
@@ -145,8 +147,28 @@
     // Cloudinary thu nhỏ sẵn và làm nét, đẹp hơn để trình duyệt tự thu ảnh gốc
     return url.replace(
       /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)/,
-      '$1c_fill,w_208,h_300,q_auto:best,e_sharpen:60/'
+      '$1c_fill,w_312,h_450,f_auto,q_auto:best,e_sharpen:60/'
     );
+  }
+
+  // Tải trước ảnh của bộ bài đang dùng để lá bài hiện hình ngay khi ra bàn
+  const preloadedImages = new Map();
+
+  function preloadCurrentStyle() {
+    // Chỉ cần ở trang chơi, trang admin không cần
+    if (typeof document === 'undefined' || !document.getElementById('handCards')) return;
+    const style = getCurrentStyle();
+    if (!style || !style.cards) return;
+    for (const cardId of Object.keys(style.cards)) {
+      // Lá 3–10 dùng nền chung num_*, không cần tải ảnh riêng
+      if (/^([3-9]|10)_/.test(cardId)) continue;
+      const url = getCardImageUrl(cardId, style);
+      if (!url || preloadedImages.has(url)) continue;
+      const img = new Image();
+      img.addEventListener('error', () => preloadedImages.delete(url));
+      img.src = url;
+      preloadedImages.set(url, img);
+    }
   }
 
   // Helper also reused by Admin bulk uploader

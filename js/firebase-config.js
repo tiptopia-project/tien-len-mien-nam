@@ -47,7 +47,6 @@
       allowChop: true,
       allowInstantWin: true,
       require3SFirstGame: true,
-      difficulty: 'medium',
       allowCreateRoom: true,
       allowEmotes: true
     },

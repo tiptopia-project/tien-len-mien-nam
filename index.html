@@ -42,9 +42,7 @@
         <span class="status-text">Đang khởi tạo...</span>
       </div>
       <div class="topbar-actions">
-        <button id="btnOpenRulesHome" class="icon-pill-btn" type="button" title="Luật chơi">📜 Luật</button>
         <button id="btnOpenStyleHome" class="icon-pill-btn" type="button" title="Chọn style bài">🎴 Style bài</button>
-        <button id="btnAmbientHome" class="icon-pill-btn" type="button" title="Tiếng sông đêm">🌙</button>
         <button id="btnMuteHome" class="icon-pill-btn" type="button" title="Âm thanh">🔊</button>
       </div>
     </div>
@@ -78,15 +76,6 @@
             maxlength="18"
             placeholder="Nhập tên người chơi..."
           />
-        </div>
-      </div>
-
-      <div class="difficulty-row">
-        <span class="field-label">Độ khó máy:</span>
-        <div class="segmented" id="homeDifficultyGroup">
-          <button type="button" class="seg-btn" data-diff="easy">Dễ</button>
-          <button type="button" class="seg-btn active" data-diff="medium">Vừa</button>
-          <button type="button" class="seg-btn" data-diff="hard">Khó</button>
         </div>
       </div>
 
@@ -197,27 +186,6 @@
        VIEW 3: GAME TABLE
        ========================================================= -->
   <main id="viewTable" class="view view-table">
-    <!-- Top HUD -->
-    <header class="table-hud">
-      <div class="hud-left">
-        <button id="btnLeaveTable" class="icon-pill-btn" type="button" title="Rời bàn">← Sảnh</button>
-        <div class="hud-chip">
-          <span>Bàn</span>
-          <strong id="hudRoomCode">----</strong>
-        </div>
-        <div class="hud-chip">
-          <span>Ván</span>
-          <strong id="hudRoundNum">1</strong>
-        </div>
-      </div>
-      <div class="hud-right">
-        <button id="btnOpenRulesTable" class="icon-pill-btn" type="button" title="Luật chơi">📜</button>
-        <button id="btnOpenStyleTable" class="icon-pill-btn" type="button" title="Chọn style bài">🎴 Style</button>
-        <button id="btnAmbientTable" class="icon-pill-btn" type="button" title="Tiếng sông đêm">🌙</button>
-        <button id="btnMuteTable" class="icon-pill-btn" type="button" title="Âm thanh">🔊</button>
-      </div>
-    </header>
-
     <!-- Oval Moonlit Table -->
     <div class="table-stage">
       <div class="river-table">
@@ -233,8 +201,6 @@
           <!-- Center Played Cards -->
           <div class="table-center">
             <div id="tableComboCards" class="table-combo-cards"></div>
-            <div id="tableComboLabel" class="table-combo-label hidden"></div>
-            <div id="tableEventText" class="table-event-pill">Chờ chia bài...</div>
           </div>
         </div>
       </div>
@@ -243,8 +209,8 @@
     <!-- Bottom Player Area -->
     <footer class="player-dock">
       <div class="player-status-bar">
+        <button id="btnLeaveTable" class="icon-pill-btn" type="button" title="Rời bàn">← Sảnh</button>
         <div id="selfSeatBadge" class="self-seat-badge"></div>
-        <div id="playHintReason" class="play-hint-reason"></div>
         <div class="emote-wrap">
           <button id="btnToggleEmote" class="btn btn-ghost btn-sm" type="button">💬 Câu nói</button>
           <div id="emotePopover" class="emote-popover hidden">
@@ -290,37 +256,6 @@
 
       <div class="modal-footer">
         <button class="btn btn-gold" data-close="modalStyle" type="button">Áp dụng &amp; Đóng</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================================================
-       MODAL: RULES
-       ========================================================= -->
-  <div id="modalRules" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-panel glass-panel modal-narrow">
-      <div class="modal-header">
-        <div>
-          <span class="field-label">CẨM NANG</span>
-          <h3>Luật Tiến Lên Miền Nam</h3>
-        </div>
-        <button class="modal-close" data-close="modalRules" type="button">✕</button>
-      </div>
-      <div class="rules-content">
-        <p><strong>Thứ tự giá trị:</strong> 3 &lt; 4 &lt; 5 &lt; 6 &lt; 7 &lt; 8 &lt; 9 &lt; 10 &lt; J &lt; Q &lt; K &lt; A &lt; <strong>2 (Heo)</strong></p>
-        <p><strong>Thứ tự chất:</strong> ♠ Bích &lt; ♣ Chuồn &lt; ♦ Rô &lt; ♥ Cơ</p>
-        <p><strong>Các bộ hợp lệ:</strong> Rác, Đôi, Sám cô, Sảnh (≥3 lá, không có 2), 3 Đôi Thông, Tứ Quý, 4 Đôi Thông.</p>
-        <ul>
-          <li><strong>3 Đôi Thông:</strong> chặt 1 Heo hoặc 3 đôi thông nhỏ hơn.</li>
-          <li><strong>Tứ Quý:</strong> chặt 1 Heo, Đôi Heo, 3 đôi thông hoặc tứ quý nhỏ hơn.</li>
-          <li><strong>4 Đôi Thông:</strong> chặt 1 Heo, Đôi Heo, 3 đôi thông, Tứ quý hoặc 4 đôi thông nhỏ hơn — <em>được phép cắt vòng ngay cả khi đã bỏ lượt!</em></li>
-          <li><strong>Tới Trắng:</strong> Tứ quý Heo, Sảnh rồng (3–A), 5 đôi thông, 6 đôi, 4 sám cô, Tứ quý 3 (ván đầu).</li>
-          <li><strong>Thối / Cóng:</strong> Còn 13 lá khi có người về nhất bị tính Cóng; còn Heo/Hàng cuối ván bị tính Thối điểm (giải trí).</li>
-        </ul>
-        <p><strong>Phím tắt tiện lợi:</strong> <code>Space</code> / <code>Enter</code> Đánh bài • <code>P</code> / <code>Esc</code> Bỏ lượt. Có thể kéo chuột lướt qua nhiều lá để chọn nhanh!</p>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-gold" data-close="modalRules" type="button">Đã hiểu</button>
       </div>
     </div>
   </div>
