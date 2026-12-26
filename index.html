@@ -238,6 +238,25 @@
   <!-- =========================================================
        MODAL: CARD STYLE STUDIO
        ========================================================= -->
+  <div id="modalInvite" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-panel glass-panel modal-narrow">
+      <div class="modal-header">
+        <div>
+          <span class="field-label">LỜI MỜI VÀO BÀN</span>
+          <h3>Bàn <span id="inviteRoomCode"></span></h3>
+        </div>
+        <button class="modal-close" data-close="modalInvite" type="button">✕</button>
+      </div>
+      <div class="name-input-wrap">
+        <label for="inviteNameInput" class="field-label">Tên của bạn</label>
+        <input id="inviteNameInput" type="text" maxlength="18" placeholder="Nhập tên người chơi..." />
+      </div>
+      <div class="modal-footer">
+        <button id="btnInviteJoin" class="btn btn-gold" type="button" disabled>Đang kết nối...</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modalStyle" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-panel glass-panel">
       <div class="modal-header">

@@ -94,6 +94,9 @@
       badge.classList.toggle('online', status.mode === 'online');
       badge.querySelector('.status-text').textContent = status.label;
       $('liveRoomsSection').classList.toggle('hidden', status.mode !== 'online');
+      // Kết nối xong mới cho vào bàn từ link mời
+      $('btnInviteJoin').disabled = false;
+      $('btnInviteJoin').textContent = 'Vào bàn';
     },
     onRoomList(list) {
       const wrap = $('liveRoomsList');
@@ -128,6 +131,7 @@
       const prevPhase = roomState ? roomState.phase : null;
       const prevTurn = roomState && roomState.game ? roomState.game.currentTurn : null;
       roomState = state;
+      closeModal('modalInvite');
 
       // If quickPlayVsAI created an online room, start it immediately
       if (pendingAutoStartOnline && state.phase === 'lobby' && state.hostId === net.getClientId()) {
@@ -150,6 +154,12 @@
           Audio.sfxDeal();
         }
         showView('viewTable');
+        // Chủ bàn có thể đổi khi bảng tổng kết đang mở
+        if (state.phase === 'ended') {
+          const isHost = state.hostId === net.getClientId();
+          $('btnResultNext').disabled = !isHost;
+          $('btnResultNext').textContent = isHost ? 'Ván mới' : 'Chờ chủ bàn...';
+        }
         renderTable(prevTurn);
         handleLastEventSound();
 
@@ -174,6 +184,10 @@
       closeModal('modalResults');
       showView('viewHome');
       net.refreshRooms();
+      // Đã rời bàn: bỏ mã mời khỏi địa chỉ để tải lại trang không hỏi lại
+      if (window.location.search.includes('room=')) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
     }
   });
 
@@ -190,7 +204,7 @@
     try {
       localStorage.setItem(STORAGE_PROFILE, JSON.stringify(savedProfile));
     } catch (_) {}
-    net.setProfile(savedProfile);
+    net.setProfile(Object.assign({ styleId: CardStyles.getCurrentStyleId() }, savedProfile));
   }
 
   // Bắt buộc có tên trước khi tạo hoặc tham gia bàn
@@ -335,6 +349,19 @@
   // =========================================================
   // RENDER: Game Table
   // =========================================================
+  // Bộ bài hiển thị cho một ghế: bài trên bàn và mặt sau lá bài của người đó
+  function getSeatStyleId(seatIdx) {
+    const seat = roomState.seats[seatIdx];
+    if (seatIdx === getViewerSeatIndex() || !seat) return CardStyles.getCurrentStyleId();
+    const fallback = CardStyles.getDefaultStyleId();
+    if (seat.isBot) {
+      // Chơi một mình với máy: máy dùng theo bộ của người chơi. Bàn nhiều người: máy dùng bộ mặc định
+      const humans = roomState.seats.filter((s) => s && !s.isBot).length;
+      return roomState.vsAI && humans === 1 ? CardStyles.getCurrentStyleId() : fallback;
+    }
+    return CardStyles.getStyles().some((s) => s.id === seat.styleId) ? seat.styleId : fallback;
+  }
+
   function renderTable(prevTurn) {
     if (!roomState || !roomState.game) return;
     const g = roomState.game;
@@ -380,7 +407,7 @@
 
     // Center table cards
     const comboWrap = $('tableComboCards');
-    const styleId = CardStyles.getCurrentStyleId();
+    const styleId = g.tableCombo ? getSeatStyleId(g.tableOwner) : '';
     const tableKey =
       g.tableCombo && g.tableCombo.cards && g.tableCombo.cards.length > 0
         ? `${styleId}|${g.tableOwner}|${g.tableCombo.cards.map((c) => c.id).join(',')}`
@@ -393,7 +420,7 @@
       if (g.tableCombo && g.tableCombo.cards && g.tableCombo.cards.length > 0) {
         const cards = g.tableCombo.cards;
         cards.forEach((c, idx) => {
-          const el = CardStyles.createCardElement(c, { size: 'table' });
+          const el = CardStyles.createCardElement(c, { size: 'table', styleId });
           const tilt = (idx - (cards.length - 1) / 2) * 3.5;
           el.style.setProperty('--tilt', `${tilt}deg`);
           el.style.transform = `rotate(${tilt}deg)`;
@@ -460,7 +487,9 @@
     if (seat.cardCount > 0) {
       const row = document.createElement('div');
       row.className = 'seat-cards-row';
-      const backCard = CardStyles.createCardBackElement({ size: 'seat' });
+      const styleId = getSeatStyleId(seatIdx);
+      CardStyles.preloadStyle(styleId);
+      const backCard = CardStyles.createCardBackElement({ size: 'seat', styleId });
       const badge = document.createElement('span');
       badge.className = 'seat-count-badge';
       badge.textContent = `${seat.cardCount} lá`;
@@ -818,10 +847,36 @@
     window.addEventListener('tlmn:cardstylechange', () => {
       lastRenderedTableKey = null; // ép vẽ lại bàn, kể cả khi bàn trống
       lastRenderedHandKey = '';
+      net.setStyle(CardStyles.getCurrentStyleId());
       renderStylePreviewStrip();
       if (roomState && roomState.phase !== 'lobby') {
         renderTable(roomState.game ? roomState.game.currentTurn : null);
       }
+    });
+
+    // Đóng tab / tắt trình duyệt = rời bàn
+    window.addEventListener('pagehide', () => {
+      if (roomState) net.leaveRoom();
+    });
+
+    // Popup khi vào bằng link mời: nhập tên rồi vào bàn luôn
+    const joinFromInvite = () => {
+      if ($('btnInviteJoin').disabled) return;
+      const name = $('inviteNameInput').value.trim();
+      if (!name) {
+        showToast('Vui lòng nhập tên của bạn trước khi vào bàn.');
+        $('inviteNameInput').focus();
+        return;
+      }
+      Audio.unlock();
+      $('playerNameInput').value = name;
+      if (!requireName()) return;
+      pendingAutoStartOnline = false;
+      net.joinRoom($('inviteRoomCode').textContent);
+    };
+    $('btnInviteJoin').addEventListener('click', joinFromInvite);
+    $('inviteNameInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') joinFromInvite();
     });
 
     // Profile inputs
@@ -1008,7 +1063,10 @@
       const roomParam = params.get('room');
       if (roomParam) {
         $('joinCodeInput').value = roomParam.toUpperCase();
-        showToast(`Đã điền mã bàn ${roomParam.toUpperCase()} — bấm "Vào bàn"!`, 'ok');
+        $('inviteRoomCode').textContent = roomParam.toUpperCase();
+        $('inviteNameInput').value = savedProfile.name === 'Khách Miền Tây' ? '' : savedProfile.name || '';
+        openModal('modalInvite');
+        $('inviteNameInput').focus();
       }
     } catch (_) {}
   }

@@ -96,7 +96,10 @@
           if (ws === socket) {
             ws = null;
             mode = 'local';
-            if (cb.onStatus) cb.onStatus({ mode: 'local', label: 'Mất kết nối — Chuyển Offline' });
+            if (cb.onStatus) cb.onStatus({ mode: 'local', label: 'Mất kết nối — Đang nối lại...' });
+            // Server đã xem như rời bàn: đưa về sảnh rồi kết nối lại
+            if (cb.onLeftRoom) cb.onLeftRoom();
+            setTimeout(connectIfAvailable, 2000);
           }
         };
 
@@ -174,6 +177,7 @@
         phase: room.phase,
         roundNumber: room.roundNumber,
         rules: room.rules,
+        vsAI: Boolean(room.soloOnly),
         viewerSeatIndex,
         seats: room.seats.map((s, idx) =>
           s
@@ -182,6 +186,7 @@
                 playerId: s.playerId,
                 name: s.name,
                 avatar: s.avatar,
+                styleId: s.styleId,
                 isBot: s.isBot,
                 connected: true,
                 score: s.score,
@@ -237,6 +242,7 @@
           playerId: data.clientId,
           name: data.name,
           avatar: data.avatar,
+          styleId: data.styleId,
           isBot: false,
           connected: true,
           score: 0,
@@ -249,6 +255,8 @@
       } else if (data.kind === 'state_sync' && localRoom && localRoom.hostId !== clientId && localRoom.code === data.roomCode) {
         localRoom = data.room;
         if (cb.onRoomState) cb.onRoomState(buildLocalPublicState(localRoom, clientId));
+        // Vừa được trao quyền chủ bàn: tiếp tục điều khiển máy
+        if (localRoom.hostId === clientId) localScheduleBot(localRoom);
       } else if (data.kind === 'state_sync' && !localRoom && data.pendingJoinCode === data.roomCode) {
         localRoom = data.room;
         if (cb.onRoomState) cb.onRoomState(buildLocalPublicState(localRoom, clientId));
@@ -259,10 +267,37 @@
         if (idx === -1) return;
         if (data.action === 'play') localApplyPlay(localRoom, idx, data.cardIds);
         else if (data.action === 'pass') localApplyPass(localRoom, idx);
+        else if (data.action === 'leave') localRemoveSeat(idx);
+        else if (data.action === 'style') {
+          localRoom.seats[idx].styleId = data.styleId;
+          emitLocalState();
+        }
         else if (data.action === 'emote' && cb.onEmote) {
           cb.onEmote({ seatIndex: idx, name: localRoom.seats[idx].name, text: data.text });
         }
       }
+    }
+
+    // Chủ bàn xử lý việc một người (kể cả chính mình) rời bàn
+    function localRemoveSeat(idx) {
+      const humans = localRoom.seats.filter((s, i) => s && !s.isBot && i !== idx);
+      if (humans.length === 0) return;
+      const leavingId = localRoom.seats[idx].playerId;
+      if (localRoom.phase === 'playing') {
+        localFinalizeRound(localRoom, idx);
+        localRoom.game.tableCombo = null;
+        localRoom.game.tableOwner = null;
+      }
+      localRoom.seats[idx] = null;
+      if (localRoom.hostId === leavingId) {
+        localRoom.hostId = humans[Math.floor(Math.random() * humans.length)].playerId;
+        // Gửi trạng thái cho chủ bàn mới trước khi tab này thoát
+        if (broadcastChannel) {
+          broadcastChannel.postMessage({ kind: 'state_sync', roomCode: localRoom.code, room: localRoom });
+        }
+        return;
+      }
+      emitLocalState();
     }
 
     function occupiedSeats(room) {
@@ -286,6 +321,9 @@
     function localStartGame(room) {
       const occupied = occupiedSeats(room);
       if (occupied.length < 2) {
+        room.phase = 'lobby';
+        room.game = null;
+        emitLocalState();
         if (cb.onError) cb.onError('Cần ít nhất 2 người chơi để bắt đầu.');
         return;
       }
@@ -388,13 +426,14 @@
       room.game.lastEvent = { kind: 'instant_win', seatIndex: winnerIdx, text: `${w.name} ${winInfo.label}`, ts: Date.now() };
     }
 
-    function localFinalizeRound(room) {
+    function localFinalizeRound(room, quitterIdx = -1) {
       clearLocalBotTimer();
       room.phase = 'ended';
-      const order = room.game.finishedOrder.slice();
-      const remaining = occupiedSeats(room).filter((i) => !order.includes(i));
+      const order = room.game.finishedOrder.filter((i) => i !== quitterIdx);
+      const remaining = occupiedSeats(room).filter((i) => !order.includes(i) && i !== quitterIdx);
       remaining.sort((a, b) => room.seats[a].hand.length - room.seats[b].hand.length);
-      const fullOrder = order.concat(remaining);
+      // Người rời bàn giữa ván luôn đứng bét
+      const fullOrder = order.concat(remaining, quitterIdx >= 0 ? [quitterIdx] : []);
       room.lastWinnerSeat = fullOrder[0];
 
       // Điểm theo thứ hạng, tùy số người trong bàn
@@ -411,7 +450,8 @@
 
       const winner = fullOrder[0];
       for (let i = 0; i < 4; i++) {
-        if (i === winner) continue;
+        // Ván dừng sớm thì chỉ người rời bàn bị phạt cóng/thối
+        if (i === winner || (quitterIdx >= 0 && i !== quitterIdx)) continue;
         const s = room.seats[i];
         if (!s) continue;
         if (s.hand.length === 13) {
@@ -426,6 +466,8 @@
           tagsMap[i].push(...leftover.tags);
         }
       }
+
+      if (quitterIdx >= 0) tagsMap[quitterIdx].push('Rời bàn');
 
       room.game.results = fullOrder.map((idx, pos) => {
         const s = room.seats[idx];
@@ -643,6 +685,7 @@
             playerId: clientId,
             name: profile.name,
             avatar: profile.avatar,
+            styleId: profile.styleId,
             isBot: false,
             connected: true,
             score: 0,
@@ -694,7 +737,8 @@
           code: normalized,
           clientId,
           name: profile.name,
-          avatar: profile.avatar
+          avatar: profile.avatar,
+          styleId: profile.styleId
         });
         if (cb.onError) cb.onError('Chế độ Offline: hãy mở bàn ở tab khác cùng trình duyệt, hoặc chạy node server.js để chơi qua mạng.');
       } else if (cb.onError) {
@@ -731,6 +775,22 @@
       if (localRoom.seats[seatIndex] && localRoom.seats[seatIndex].isBot) {
         localRoom.seats[seatIndex] = null;
         emitLocalState();
+      }
+    }
+
+    // Đổi bộ bài: báo cho cả bàn để mọi người thấy đúng bộ mình chọn
+    function setStyle(styleId) {
+      if (profile.styleId === styleId) return;
+      profile.styleId = styleId;
+      if (mode === 'online' && sendWs({ type: 'set_style' })) return;
+      if (!localRoom) return;
+      const seat = localRoom.seats.find((s) => s && s.playerId === clientId);
+      if (!seat) return;
+      if (localRoom.hostId === clientId) {
+        seat.styleId = styleId;
+        emitLocalState();
+      } else if (broadcastChannel) {
+        broadcastChannel.postMessage({ kind: 'client_action', code: localRoom.code, clientId, action: 'style', styleId });
       }
     }
 
@@ -786,6 +846,13 @@
 
     function leaveRoom() {
       clearLocalBotTimer();
+      if (mode !== 'online' && localRoom && !localRoom.soloOnly) {
+        const idx = localRoom.seats.findIndex((s) => s && s.playerId === clientId);
+        if (idx !== -1 && localRoom.hostId === clientId) localRemoveSeat(idx);
+        else if (idx !== -1 && broadcastChannel) {
+          broadcastChannel.postMessage({ kind: 'client_action', code: localRoom.code, clientId, action: 'leave' });
+        }
+      }
       localRoom = null;
       if (mode === 'online' && sendWs({ type: 'leave_room' })) return;
       if (cb.onLeftRoom) cb.onLeftRoom();
@@ -794,6 +861,7 @@
     return {
       connectIfAvailable,
       setProfile,
+      setStyle,
       getMode: () => mode,
       getClientId: () => clientId,
       createRoom,

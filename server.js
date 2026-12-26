@@ -264,6 +264,7 @@ function createRoomRecord(hostClient, options) {
     code,
     title: String((options && options.title) || `Bàn của ${hostClient.name}`).slice(0, 32),
     hostId: hostClient.id,
+    vsAI: Boolean(options && options.vsAI), // bàn "Chơi với máy"
     phase: 'lobby', // 'lobby' | 'playing' | 'ended'
     roundNumber: 0,
     lastWinnerSeat: null,
@@ -274,6 +275,7 @@ function createRoomRecord(hostClient, options) {
         playerId: hostClient.id,
         name: hostClient.name,
         avatar: hostClient.avatar || '🧑',
+        styleId: hostClient.styleId,
         isBot: false,
         connected: true,
         score: 0,
@@ -306,6 +308,7 @@ function buildPublicRoomState(room, viewerClientId) {
       playerId: seat.playerId,
       name: seat.name,
       avatar: seat.avatar,
+      styleId: seat.styleId,
       isBot: seat.isBot,
       connected: seat.connected,
       score: seat.score,
@@ -324,6 +327,7 @@ function buildPublicRoomState(room, viewerClientId) {
     phase: room.phase,
     roundNumber: room.roundNumber,
     rules: room.rules,
+    vsAI: room.vsAI,
     viewerSeatIndex,
     seats,
     game: room.game
@@ -513,13 +517,14 @@ function finishWithInstantWin(room, winnerIdx, winInfo) {
   room.game.lastEvent = { kind: 'instant_win', seatIndex: winnerIdx, text: `${w.name} ${winInfo.label}`, ts: Date.now() };
 }
 
-function finalizeRound(room) {
+function finalizeRound(room, quitterIdx = -1) {
   clearBotTimer(room);
   room.phase = 'ended';
-  const order = room.game.finishedOrder.slice();
-  const remaining = occupiedSeats(room).filter((i) => !order.includes(i));
+  const order = room.game.finishedOrder.filter((i) => i !== quitterIdx);
+  const remaining = occupiedSeats(room).filter((i) => !order.includes(i) && i !== quitterIdx);
   remaining.sort((a, b) => room.seats[a].hand.length - room.seats[b].hand.length);
-  const fullOrder = order.concat(remaining);
+  // Người rời bàn giữa ván luôn đứng bét
+  const fullOrder = order.concat(remaining, quitterIdx >= 0 ? [quitterIdx] : []);
   room.lastWinnerSeat = fullOrder[0];
 
   // Base placement points (fun virtual points)
@@ -539,7 +544,8 @@ function finalizeRound(room) {
   // Cóng & Thối penalties paid to winner (first place)
   const winner = fullOrder[0];
   for (let i = 0; i < 4; i++) {
-    if (i === winner) continue;
+    // Ván dừng sớm thì chỉ người rời bàn bị phạt cóng/thối
+    if (i === winner || (quitterIdx >= 0 && i !== quitterIdx)) continue;
     const seat = room.seats[i];
     if (!seat) continue;
     if (seat.hand.length === 13) {
@@ -554,6 +560,8 @@ function finalizeRound(room) {
       tagsMap[i].push(...leftover.tags);
     }
   }
+
+  if (quitterIdx >= 0) tagsMap[quitterIdx].push('Rời bàn');
 
   const results = fullOrder.map((seatIdx, pos) => {
     const s = room.seats[seatIdx];
@@ -574,7 +582,10 @@ function finalizeRound(room) {
   room.game.lastEvent = {
     kind: 'round_end',
     seatIndex: winner,
-    text: `${room.seats[winner].name} về Nhất!`,
+    text:
+      quitterIdx >= 0
+        ? `${room.seats[quitterIdx].name} rời bàn — ${room.seats[winner].name} về Nhất!`
+        : `${room.seats[winner].name} về Nhất!`,
     ts: Date.now()
   };
 }
@@ -795,32 +806,29 @@ function handleLeaveRoom(client) {
   if (!room) return;
 
   const idx = room.seats.findIndex((s) => s && s.playerId === client.id);
-  if (idx !== -1) {
-    if (room.phase === 'playing') {
-      // Replace departing human with a bot so game continues smoothly
-      const used = new Set(room.seats.filter(Boolean).map((s) => s.name));
-      const prof = pickBotProfile(used);
-      room.seats[idx].isBot = true;
-      room.seats[idx].playerId = `bot_${room.code}_${idx}_${Date.now()}`;
-      room.seats[idx].name = `${room.seats[idx].name} (Máy)`;
-      room.seats[idx].avatar = prof.avatar;
-    } else {
-      room.seats[idx] = null;
-    }
-  }
+  if (idx === -1) return;
 
-  const remainingHumans = room.seats.filter((s) => s && !s.isBot);
-  if (remainingHumans.length === 0) {
+  // Không còn người thật (chỉ còn máy hoặc trống) thì hủy bàn
+  if (!room.seats.some((s, i) => s && !s.isBot && i !== idx)) {
     clearBotTimer(room);
     rooms.delete(room.code);
     return;
   }
 
+  // Rời giữa ván: kết thúc ván ngay, người rời bị xử thua
+  if (room.phase === 'playing') {
+    finalizeRound(room, idx);
+    room.game.tableCombo = null;
+    room.game.tableOwner = null;
+  }
+  room.seats[idx] = null;
+
+  // Chủ bàn rời: trao quyền cho một người chơi ngẫu nhiên
   if (room.hostId === client.id) {
-    room.hostId = remainingHumans[0].playerId;
+    const humans = room.seats.filter((s) => s && !s.isBot);
+    room.hostId = humans[Math.floor(Math.random() * humans.length)].playerId;
   }
   broadcastRoom(room);
-  if (room.phase === 'playing') scheduleBotIfNeeded(room);
 }
 
 function handleClientMessage(client, raw) {
@@ -833,6 +841,7 @@ function handleClientMessage(client, raw) {
 
   if (msg.name) client.name = String(msg.name).trim().slice(0, 18) || 'Khách';
   if (msg.avatar) client.avatar = String(msg.avatar).slice(0, 4);
+  if (msg.styleId) client.styleId = String(msg.styleId).replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
 
   switch (msg.type) {
     case 'create_room': {
@@ -843,7 +852,8 @@ function handleClientMessage(client, raw) {
       handleLeaveRoom(client);
       const room = createRoomRecord(client, {
         title: msg.title,
-        rules: msg.rules
+        rules: msg.rules,
+        vsAI: Boolean(msg.fillBots)
       });
       if (msg.fillBots) fillEmptySeatsWithBots(room);
       sendToClient(client, { type: 'room_joined', code: room.code });
@@ -876,6 +886,7 @@ function handleClientMessage(client, raw) {
         playerId: client.id,
         name: client.name,
         avatar: client.avatar || '🧑',
+        styleId: client.styleId,
         isBot: false,
         connected: true,
         score: 0,
@@ -922,6 +933,14 @@ function handleClientMessage(client, raw) {
       }
       break;
     }
+    case 'set_style': {
+      const room = rooms.get(client.roomCode);
+      const seat = room && room.seats.find((s) => s && s.playerId === client.id);
+      if (!seat) return;
+      seat.styleId = client.styleId;
+      broadcastRoom(room);
+      break;
+    }
     case 'update_rules': {
       const room = rooms.get(client.roomCode);
       if (!room || room.hostId !== client.id) return;
@@ -933,6 +952,10 @@ function handleClientMessage(client, raw) {
       const room = rooms.get(client.roomCode);
       if (!room || room.hostId !== client.id || room.phase === 'playing') return;
       if (occupiedSeats(room).length < 2) {
+        // Còn một mình: về phòng chờ để thêm máy hoặc đợi người khác
+        room.phase = 'lobby';
+        room.game = null;
+        broadcastRoom(room);
         sendToClient(client, { type: 'error', message: 'Cần ít nhất 2 người chơi để bắt đầu.' });
         return;
       }
@@ -1146,6 +1169,7 @@ server.on('upgrade', (req, socket) => {
 
   const clientId = crypto.randomBytes(8).toString('hex');
   const client = { id: clientId, socket, roomCode: null, name: 'Khách', avatar: '🧑' };
+  client.lastSeen = Date.now();
   clients.set(clientId, client);
   setImmediate(() => {
     if (clients.has(clientId)) sendToClient(client, { type: 'welcome', clientId });
@@ -1153,6 +1177,7 @@ server.on('upgrade', (req, socket) => {
 
   let buffer = Buffer.alloc(0);
   socket.on('data', (chunk) => {
+    client.lastSeen = Date.now(); // pong của trình duyệt cũng đi qua đây
     buffer = Buffer.concat([buffer, chunk]);
     buffer = parseWsFrames(
       buffer,
@@ -1175,6 +1200,14 @@ server.on('upgrade', (req, socket) => {
   socket.on('close', cleanup);
   socket.on('error', cleanup);
 });
+
+// Ping định kỳ; quá 30 giây không phản hồi thì coi như đã rời bàn
+setInterval(() => {
+  for (const client of clients.values()) {
+    if (Date.now() - client.lastSeen > 30000) client.socket.destroy();
+    else if (!client.socket.destroyed) client.socket.write(Buffer.from([0x89, 0x00]));
+  }
+}, 10000);
 
 function getLocalLanIp() {
   const nets = os.networkInterfaces();

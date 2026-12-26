@@ -155,9 +155,13 @@
   const preloadedImages = new Map();
 
   function preloadCurrentStyle() {
+    preloadStyle(getCurrentStyle().id);
+  }
+
+  function preloadStyle(styleId) {
     // Chỉ cần ở trang chơi, trang admin không cần
     if (typeof document === 'undefined' || !document.getElementById('handCards')) return;
-    const style = getCurrentStyle();
+    const style = availableStyles.find((s) => s.id === styleId);
     if (!style || !style.cards) return;
     for (const cardId of Object.keys(style.cards)) {
       // Lá 3–10 dùng nền chung num_*, không cần tải ảnh riêng
@@ -348,6 +352,8 @@
     getStyles,
     getCurrentStyle,
     getCurrentStyleId,
+    getDefaultStyleId: () => defaultStyleId,
+    preloadStyle,
     setStyle,
     applyAdminConfig,
     createCardElement,
