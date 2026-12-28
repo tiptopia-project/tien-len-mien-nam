@@ -209,7 +209,8 @@
               finishedOrder: room.game.finishedOrder,
               results: room.game.results,
               instantWin: room.game.instantWin,
-              cutInSeat: room.game.cutInSeat
+              cutInSeat: room.game.cutInSeat,
+              chopSettle: room.game.chopSettle
             }
           : null
       };
@@ -351,6 +352,7 @@
         mustInclude3S,
         chopChainCount: 0,
         chopAccumUnits: 0,
+        chopPayer: null,
         lastChopper: null,
         finishedOrder: [],
         results: null,
@@ -424,6 +426,7 @@
     }
 
     function localFinalizeRound(room, quitterIdx = -1) {
+      Rules.settleChop(room);
       clearLocalBotTimer();
       room.phase = 'ended';
       const order = room.game.finishedOrder.filter((i) => i !== quitterIdx);
@@ -494,11 +497,9 @@
     }
 
     function localResetTrick(room, leaderIdx) {
+      Rules.settleChop(room);
       room.game.tableCombo = null;
       room.game.tableOwner = null;
-      room.game.chopChainCount = 0;
-      room.game.chopAccumUnits = 0;
-      room.game.lastChopper = null;
       for (const s of room.seats) {
         if (s) {
           s.passed = false;
@@ -592,19 +593,10 @@
       seat.lastActionText = check.combo.label;
 
       let chopBanner = null;
-      if (check.isChop && g.tableCombo && g.tableOwner !== null && g.tableOwner !== seatIndex) {
-        const victim = room.seats[g.tableOwner];
-        const penalty = Rules.chopPenaltyUnits(g.tableCombo) + g.chopAccumUnits;
-        if (penalty > 0 && victim) {
-          victim.score -= penalty;
-          seat.score += penalty;
-          g.chopChainCount += 1;
-          g.chopAccumUnits = penalty;
-          g.lastChopper = seatIndex;
-          chopBanner = check.chopText
-            ? `${seat.name}: ${check.chopText} (+${penalty})`
-            : `${seat.name} chặt chồng ${victim.name}! (+${penalty})`;
-        }
+      const pot = Rules.trackChop(g, seatIndex, check.isChop);
+      if (check.isChop && pot > 0) {
+        const victim = room.seats[g.chopPayer];
+        chopBanner = `${seat.name}: ${check.chopText || `chặt chồng ${victim.name}!`} (dồn ${pot})`;
       }
 
       // Vòng trước kết thúc bằng "Không thể cản": xóa nhãn "Bỏ lượt" còn treo

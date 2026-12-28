@@ -556,6 +556,37 @@
     return null;
   }
 
+  // Chặt chồng: cộng dồn mọi "hàng" (heo, đôi thông, tứ quý) bị đè trong vòng.
+  // Chưa chuyển điểm ngay; người bị chặt cuối cùng trả toàn bộ khi vòng khép lại.
+  // Gọi TRƯỚC khi thay bài trên bàn. Trả về số điểm đang dồn nếu đã có người bị chặt, ngược lại 0.
+  function trackChop(g, seatIndex, isChop) {
+    if (!g.tableCombo || g.tableOwner === null) return 0;
+    g.chopAccumUnits += chopPenaltyUnits(g.tableCombo);
+    if (g.tableOwner !== seatIndex && (isChop || g.chopPayer !== null)) {
+      g.chopPayer = g.tableOwner;
+      g.lastChopper = seatIndex;
+      if (isChop) g.chopChainCount += 1;
+    }
+    return g.chopPayer !== null ? g.chopAccumUnits : 0;
+  }
+
+  // Vòng khép lại (không ai cản) hoặc hết ván: trả điểm một lần
+  function settleChop(room) {
+    const g = room.game;
+    const payer = g.chopPayer !== null && g.chopPayer !== undefined ? room.seats[g.chopPayer] : null;
+    const winner = payer ? room.seats[g.lastChopper] : null;
+    const points = g.chopAccumUnits;
+    if (payer && winner && points > 0) {
+      payer.score -= points;
+      winner.score += points;
+      g.chopSettle = { text: `${payer.name} -${points} điểm, ${winner.name} +${points} điểm`, ts: Date.now() };
+    }
+    g.chopAccumUnits = 0;
+    g.chopPayer = null;
+    g.lastChopper = null;
+    g.chopChainCount = 0;
+  }
+
   // Penalty calculation for leftover special cards ("Thối heo / Thối hàng")
   function calculateLeftoverPenalty(hand) {
     if (!hand || hand.length === 0) return { points: 0, tags: [] };
@@ -678,6 +709,8 @@
     checkInstantWin,
     calculateLeftoverPenalty,
     chopPenaltyUnits,
+    trackChop,
+    settleChop,
     isUnstoppable,
     findCardHolder,
     hasFourPairSeqCutIn

@@ -165,6 +165,7 @@
         }
         renderTable(prevTurn);
         handleLastEventSound();
+        showChopSettle();
         const ev0 = state.game && state.game.lastEvent;
         if (state.phase === 'playing' && ev0 && ev0.kind === 'deal' && ev0.ts !== dealtTs) {
           dealtTs = ev0.ts;
@@ -273,6 +274,18 @@
   }
 
   let lastAceKey = '';
+  // Banner tổng điểm chặt khi vòng khép lại (chờ hiệu ứng chặt / không thể cản chiếu xong)
+  let lastSettleTs = 0;
+  function showChopSettle() {
+    const g = roomState && roomState.game;
+    const settle = g && g.chopSettle;
+    if (!settle || settle.ts === lastSettleTs) return;
+    lastSettleTs = settle.ts;
+    const ev = g.lastEvent || {};
+    const delay = ev.kind === 'chop' && ev.unstoppable ? 3800 : ev.kind === 'chop' || ev.unstoppable ? 1900 : 0;
+    setTimeout(() => showDramaticBanner('TỔNG ĐIỂM CHẶT', settle.text, '#ffd177'), delay);
+  }
+
   let lastTripleKey = '';
 
   function handleLastEventSound() {
