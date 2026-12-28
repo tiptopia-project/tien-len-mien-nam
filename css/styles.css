@@ -928,7 +928,7 @@ code {
 @keyframes cardDrop {
   from {
     opacity: 0;
-    transform: translateY(-28px) scale(1.16) rotate(-4deg);
+    transform: translate(var(--from-x, 0px), var(--from-y, -28px)) scale(1.16) rotate(-4deg);
   }
   to {
     opacity: 1;
@@ -1628,3 +1628,50 @@ code {
 .deal-layer { position: fixed; inset: 0; z-index: 100; pointer-events: none; overflow: hidden; }
 .deal-layer .playing-card { position: absolute; margin: 0; opacity: 0; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
 .hand-cards.is-dealing { visibility: hidden; }
+
+/* =========================================================
+   Phân biệt lượt (vàng) và chủ bài trên bàn (xanh ngọc)
+   ========================================================= */
+.seat-card.is-last,
+.self-seat-badge.is-last { border-color: #5ee6ff; box-shadow: 0 0 0 2px rgba(94, 230, 255, 0.35), 0 0 18px rgba(94, 230, 255, 0.5); }
+/* Vừa là chủ bài vừa đến lượt: ưu tiên viền vàng */
+.seat-card.is-turn.is-last,
+.self-seat-badge.is-turn.is-last { border-color: var(--gold); }
+
+.seat-card.is-turn::after,
+.self-seat-badge.is-turn::after {
+  content: '▶ Đang đánh';
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  translate: -50% 0;
+  z-index: 2;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1c1306;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.self-seat-badge.is-turn::after { content: 'Lượt của bạn'; bottom: auto; top: -11px; }
+
+.hand-container { border-radius: 14px; border-top: 3px solid transparent; }
+.hand-container.is-turn { border-top-color: var(--gold); box-shadow: 0 -8px 20px -8px rgba(246, 184, 86, 0.8); }
+
+.table-owner-tag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(6, 25, 40, 0.92);
+  border: 1.5px solid #5ee6ff;
+  color: #d9faff;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.table-owner-tag[hidden] { display: none; }
+.table-owner-tag b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.owner-arrow { color: #5ee6ff; font-size: 15px; }

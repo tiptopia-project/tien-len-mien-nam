@@ -267,6 +267,8 @@
     heardRanks = { round: state.roundNumber, count };
     // prevPhase rỗng = mới vào / kết nối lại giữa ván: không phát lại
     if (!prevPhase || count <= before) return;
+    // Giết ngộp thì chỉ phát tiếng giết ngộp, không phát tiếng về Nhất
+    if (count === 1 && g.lastEvent && g.lastEvent.ngop) return;
     if (count <= 3) Audio.sfxRank(count);
   }
 
@@ -316,6 +318,7 @@
         Audio.sfxPass();
         break;
       case 'round_end': {
+        if (g.lastEvent.ngop) break;
         const myIdx = getViewerSeatIndex();
         if (g.results && g.results[0] && g.results[0].seatIndex === myIdx) Audio.sfxWin();
         else Audio.sfxLose();
@@ -564,6 +567,11 @@
         ? `${styleId}|${shownOwner}|${shown.cards.map((c) => c.id).join(',')}`
         : '';
 
+    // Lá bài bay vào từ phía người đánh
+    const [fromX, fromY] = [[0, 90], [140, 0], [0, -90], [-140, 0]][(shownOwner - myIdx + 4) % 4] || [0, -28];
+    comboWrap.style.setProperty('--from-x', `${fromX}px`);
+    comboWrap.style.setProperty('--from-y', `${fromY}px`);
+
     // Only re-render center cards (and play drop animation) when the played combo actually changes
     if (tableKey !== lastRenderedTableKey) {
       lastRenderedTableKey = tableKey;
@@ -583,8 +591,33 @@
       }
     }
 
+    renderTurnAndOwner(g, myIdx, shown && shown.cards && shown.cards.length ? shownOwner : null);
     renderHand();
     updateActionControls();
+  }
+
+  // Vàng = đang đến lượt ai, xanh ngọc = bài trên bàn là của ai
+  function renderTurnAndOwner(g, myIdx, owner) {
+    const playing = roomState.phase === 'playing';
+    $('handContainer').classList.toggle('is-turn', playing && g.currentTurn === myIdx);
+
+    const wrap = $('tableComboCards');
+    let tag = $('tableOwnerTag');
+    if (!tag) {
+      tag = document.createElement('div');
+      tag.id = 'tableOwnerTag';
+      tag.className = 'table-owner-tag';
+      wrap.parentElement.insertBefore(tag, wrap);
+    }
+
+    const seat = owner === null || owner === undefined ? null : roomState.seats[owner];
+    tag.hidden = !seat;
+    $('selfSeatBadge').classList.toggle('is-last', Boolean(seat) && owner === myIdx);
+    if (!seat) return;
+    // Vị trí so với mình: 0 = dưới, 1 = phải, 2 = trên, 3 = trái
+    const arrow = ['⬇', '➡', '⬆', '⬅'][(owner - myIdx + 4) % 4];
+    const name = owner === myIdx ? 'Bạn' : escapeHtml(seat.name);
+    tag.innerHTML = `<span class="owner-arrow">${arrow}</span><b>${name}</b> vừa đánh`;
   }
 
   // Xếp chồng các lá đánh ra sao cho sảnh dài vẫn nằm gọn trong bàn
@@ -621,7 +654,8 @@
 
     const isTurn = roomState.phase === 'playing' && g.currentTurn === seatIdx;
     const cardBox = document.createElement('div');
-    cardBox.className = `seat-card ${isTurn ? 'is-turn' : ''} ${seat.passed ? 'is-passed' : ''}`;
+    const tableOwner = g.tableCombo ? g.tableOwner : g.shownCombo ? g.shownOwner : null;
+    cardBox.className = `seat-card ${isTurn ? 'is-turn' : ''} ${tableOwner === seatIdx ? 'is-last' : ''} ${seat.passed ? 'is-passed' : ''}`;
     cardBox.innerHTML = `
       <div class="seat-meta">
         <div class="seat-name">${escapeHtml(seat.name)}</div>

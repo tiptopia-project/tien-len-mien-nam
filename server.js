@@ -528,7 +528,12 @@ function finalizeRound(room, quitterIdx = -1) {
   const unfinished = occupiedSeats(room).filter((i) => !order.includes(i) && i !== quitterIdx);
   const remaining = unfinished.filter((i) => !room.seats[i].ngop);
   const ngop = unfinished.filter((i) => room.seats[i].ngop);
-  remaining.sort((a, b) => room.seats[a].hand.length - room.seats[b].hand.length);
+  // Ít bài hơn đứng trên; bằng số bài thì ai tới lượt trước (tính từ người về Nhất) đứng trên
+  const lead = order.length ? order[0] : 0;
+  const turnDistance = (i) => (i - lead + 4) % 4;
+  remaining.sort(
+    (a, b) => room.seats[a].hand.length - room.seats[b].hand.length || turnDistance(a) - turnDistance(b)
+  );
   // Người rời bàn giữa ván luôn đứng bét
   const fullOrder = order.concat(remaining, ngop, quitterIdx >= 0 ? [quitterIdx] : []);
   room.lastWinnerSeat = fullOrder[0];
@@ -539,8 +544,12 @@ function finalizeRound(room, quitterIdx = -1) {
   const deltas = [0, 0, 0, 0];
   const tagsMap = [[], [], [], []];
 
+  // Mọi người bị ngộp cùng nhận hạng chót
+  const lastRank = fullOrder.length - (quitterIdx >= 0 ? 1 : 0);
+  const rankOf = (seatIdx, pos) => (ngop.includes(seatIdx) ? lastRank : pos + 1);
+
   fullOrder.forEach((seatIdx, pos) => {
-    room.seats[seatIdx].finishRank = pos + 1;
+    room.seats[seatIdx].finishRank = rankOf(seatIdx, pos);
     deltas[seatIdx] += basePoints[pos];
     if (pos === 0) tagsMap[seatIdx].push('Nhất');
     else if (pos === fullOrder.length - 1) tagsMap[seatIdx].push('Bét');
@@ -585,7 +594,7 @@ function finalizeRound(room, quitterIdx = -1) {
       seatIndex: seatIdx,
       name: s.name,
       avatar: s.avatar,
-      rank: pos + 1,
+      rank: rankOf(seatIdx, pos),
       delta: deltas[seatIdx],
       totalScore: s.score,
       remainingCards: s.hand.length,
@@ -810,15 +819,16 @@ function applyPlay(room, seatIndex, cardIds) {
   const opponentCounts = room.seats
     .filter((s, idx) => s && idx !== seatIndex)
     .map((s) => (s.ngop ? 0 : s.hand.length));
-  if (Rules.isUnstoppable(check.combo, opponentCounts)) {
+  if (justNgop) {
+    // Giết ngộp: kết thúc ván ngay
+    finalizeRound(room);
+  } else if (Rules.isUnstoppable(check.combo, opponentCounts)) {
     applyUnstoppable(room, seatIndex);
   } else {
     advanceTurn(room, seatIndex);
   }
   if (justNgop) {
     g.lastEvent.ngop = true;
-    // Giết ngộp lấn át: vẫn bỏ lượt như "Không thể cản" nhưng không chiếu hiệu ứng, không phát tiếng
-    delete g.lastEvent.unstoppable;
   }
   // Đánh xong mà vòng reset ngay (những người khác đã bỏ lượt): vẫn giữ bài trên bàn
   if (!g.tableCombo) {

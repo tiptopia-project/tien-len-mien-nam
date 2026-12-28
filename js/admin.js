@@ -246,48 +246,7 @@
   // =========================================================
   // RENDERING
   // =========================================================
-  // Test bài: xem thử 13 lá xếp sẵn bằng đúng hàm vẽ bài của game
-  function renderTestStyleOptions() {
-    const select = $('testStyleSelect');
-    const current = select.value || getDefaultDeckId();
-    // Chỉ xem thử bộ bài tự tạo, không liệt kê 3 bộ mặc định
-    const styles = config.customDecks;
-    select.innerHTML = styles
-      .map((s) => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.name)}</option>`)
-      .join('');
-    if (styles.length) {
-      select.value = styles.some((s) => s.id === current) ? current : styles[0].id;
-    }
-  }
-
-  function renderTestHand() {
-    renderTestStyleOptions();
-    // Bật tạm mọi bộ (kể cả bộ đang ẩn) để xem thử, không đổi cấu hình thật
-    const preview = SharedConfig.mergeConfig(JSON.parse(JSON.stringify(config)));
-    preview.customDecks.forEach((d) => (d.enabled = true));
-    const pageStyle = document.body.dataset.cardStyle;
-    CardStyles.applyAdminConfig(preview);
-    document.body.dataset.cardStyle = pageStyle;
-
-    const styleId = $('testStyleSelect').value;
-    const suit = $('testHandSelect').value;
-    const wrap = $('testHandCards');
-    wrap.innerHTML = '';
-    if (!styleId) {
-      wrap.textContent = 'Chưa có bộ bài tự tạo nào để xem thử.';
-      return;
-    }
-    for (let rank = 0; rank < 13; rank++) {
-      // Tay hỗn hợp: xoay vòng 4 chất, riêng heo là heo Cơ
-      const s = suit === 'mix' ? (rank === 12 ? 3 : rank % 4) : Number(suit);
-      const el = CardStyles.createCardElement(Rules.createCard(rank, s), { styleId });
-      el.addEventListener('click', () => el.classList.toggle('selected'));
-      wrap.appendChild(el);
-    }
-  }
-
   function renderAll() {
-    renderTestStyleOptions();
     renderBuiltinStyles();
     renderCustomDecksList();
     renderDeckEditor();
@@ -614,9 +573,6 @@
     });
 
     // Test bài
-    $('btnTestHand').addEventListener('click', renderTestHand);
-    $('testStyleSelect').addEventListener('change', renderTestHand);
-    $('testHandSelect').addEventListener('change', renderTestHand);
 
     // Save all
     $('btnSaveAll').addEventListener('click', saveAllConfig);
