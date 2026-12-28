@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-28T06:51:18.235Z",
+  "updatedAt": "2026-12-28T09:22:50.750Z",
   "branding": {
     "announcement": "",
     "title": "Tiến Lên Miền Tây",
@@ -23,7 +23,7 @@
     "Năm Vĩnh Long",
     "Sáu Đồng Tháp"
   ],
-  "defaultStyleId": "",
+  "defaultStyleId": "moonlit",
   "builtinStyles": {
     "classic": {
       "enabled": true,
@@ -48,7 +48,7 @@
       "themeClass": "card-style-custom",
       "numberStyle": "moonlit",
       "cards": {
-        "2_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798384472/tien-len-mien-nam/tu-tien/2_hearts_1798384470128.png",
+        "2_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798442998/tien-len-mien-nam/tu-tien/2_hearts_1798442995897.png",
         "2_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798384485/tien-len-mien-nam/tu-tien/2_diamonds_1798384483507.png",
         "2_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798384497/tien-len-mien-nam/tu-tien/2_clubs_1798384495301.png",
         "2_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798384510/tien-len-mien-nam/tu-tien/2_spades_1798384507642.png",
@@ -62,8 +62,13 @@
         "k_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798437719/tien-len-mien-nam/tu-tien/k_spades_1798437715522.png",
         "q_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798395046/tien-len-mien-nam/tu-tien/q_hearts_1798395043819.png",
         "q_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798396204/tien-len-mien-nam/tu-tien/q_clubs_1798396201985.png",
-        "q_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798396770/tien-len-mien-nam/tu-tien/q_diamonds_1798396767311.png",
-        "q_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798440673/tien-len-mien-nam/tu-tien/q_spades_1798440670353.png"
+        "q_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798445923/tien-len-mien-nam/tu-tien/q_diamonds_1798445919950.png",
+        "q_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798440673/tien-len-mien-nam/tu-tien/q_spades_1798440670353.png",
+        "j_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798444154/tien-len-mien-nam/tu-tien/j_hearts_1798444151483.png",
+        "j_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798445163/tien-len-mien-nam/tu-tien/j_spades_1798445159885.png",
+        "j_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798446534/tien-len-mien-nam/tu-tien/j_diamonds_1798446531907.png",
+        "j_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798447147/tien-len-mien-nam/tu-tien/j_clubs_1798447144955.png",
+        "back": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798448035/tien-len-mien-nam/tu-tien/back_1798448031066.png"
       }
     }
   ]

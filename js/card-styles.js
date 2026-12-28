@@ -199,7 +199,7 @@
       case 'spades':
         return `<svg viewBox="0 0 24 24" class="suit-svg" aria-hidden="true"><path d="M12 2.2C9.5 6.3 4.2 10.2 4.2 14.3c0 2.5 1.9 4.2 4.2 4.2 1.3 0 2.3-.6 3-1.5-.1 2-.8 3.6-2.4 4.6h6c-1.6-1-2.3-2.6-2.4-4.6.7.9 1.7 1.5 3 1.5 2.3 0 4.2-1.7 4.2-4.2 0-4.1-5.3-8-7.8-12.1z"/></svg>`;
       case 'clubs':
-        return `<svg viewBox="0 0 24 24" class="suit-svg" aria-hidden="true"><circle cx="12" cy="7.3" r="4.1"/><circle cx="7.4" cy="13.2" r="3.9"/><circle cx="16.6" cy="13.2" r="3.9"/><path d="M11 13.5h2l.6 5.3c.2 1.2.8 2 1.9 2.6h-7c1.1-.6 1.7-1.4 1.9-2.6l.6-5.3z"/></svg>`;
+        return `<svg viewBox="0 0 24 24" class="suit-svg" aria-hidden="true"><circle cx="12" cy="7.3" r="4.1"/><circle cx="7.4" cy="13.2" r="3.9"/><circle cx="16.6" cy="13.2" r="3.9"/><path d="M12 7.3l4.6 5.9-4.6 2.4-4.6-2.4z"/><path d="M11 13.5h2l.6 5.3c.2 1.2.8 2 1.9 2.6h-7c1.1-.6 1.7-1.4 1.9-2.6l.6-5.3z"/></svg>`;
       case 'diamonds':
         return `<svg viewBox="0 0 24 24" class="suit-svg" aria-hidden="true"><path d="M12 2.1L20.3 12 12 21.9 3.7 12 12 2.1z"/></svg>`;
       case 'hearts':

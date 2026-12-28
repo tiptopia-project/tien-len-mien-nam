@@ -1730,3 +1730,14 @@ code {
   70% { rotate: 2.5deg; translate: 0 2px; }
   100% { rotate: 5deg; translate: 0 8px; }
 }
+
+/* Bài còn lại của người về chót */
+.result-row:has(.result-hand) { flex-wrap: wrap; }
+.result-hand {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-left: 14px;
+}
+.result-hand .playing-card { flex: none; width: 44px; height: 62px; --cw: 44px; --ch: 62px; margin-left: -26px; }

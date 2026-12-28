@@ -339,6 +339,7 @@
       for (const i of occupied) {
         room.seats[i].hand = Rules.sortByValue(hands[i]);
         room.seats[i].passed = false;
+        room.seats[i].cutInDeclined = null;
         room.seats[i].finishRank = null;
         room.seats[i].lastActionText = '';
       }
@@ -422,6 +423,7 @@
       });
       room.game.instantWin = { seatIndex: winnerIdx, label: winInfo.label };
       room.game.results = results;
+      Rules.revealLastHands(room);
       room.game.lastEvent = { kind: 'instant_win', seatIndex: winnerIdx, text: `${w.name} ${winInfo.label}`, ts: Date.now() };
     }
 
@@ -483,6 +485,7 @@
           tags: tagsMap[idx]
         };
       });
+      Rules.revealLastHands(room);
       room.game.lastEvent = { kind: 'round_end', seatIndex: winner, text: `${room.seats[winner].name} về Nhất!`, ts: Date.now() };
     }
 
@@ -502,6 +505,7 @@
       room.game.tableOwner = null;
       for (const s of room.seats) {
         if (s) {
+          s.cutInDeclined = null;
           s.passed = false;
           if (s.hand.length > 0) s.lastActionText = '';
         }
@@ -518,6 +522,17 @@
       const active = room.seats.filter((s) => s && s.hand.length > 0).map((s) => s.seatIndex);
       if (active.length <= 1) {
         localFinalizeRound(room);
+        return;
+      }
+      // Vòng sắp khép mà còn người giữ 4 đôi thông chặt được (kể cả đã bỏ lượt): cho họ quyền đánh
+      const open = active.filter((i) => i === g.tableOwner || !room.seats[i].passed);
+      const closing =
+        open.length === 0 ||
+        (open.length === 1 && open[0] === g.tableOwner) ||
+        localFindNext(room, justPlayedSeat, false) === g.tableOwner;
+      const cutInSeat = closing ? Rules.findCutInSeat(room) : null;
+      if (cutInSeat !== null) {
+        g.currentTurn = cutInSeat;
         return;
       }
       const contenders = active.filter((i) => i === g.tableOwner || !room.seats[i].passed);
@@ -593,6 +608,7 @@
       seat.lastActionText = check.combo.label;
 
       let chopBanner = null;
+      if (check.isCutIn) seat.passed = false;
       const pot = Rules.trackChop(g, seatIndex, check.isChop);
       if (check.isChop && pot > 0) {
         const victim = room.seats[g.chopPayer];
@@ -656,6 +672,7 @@
       }
       const seat = room.seats[seatIndex];
       seat.passed = true;
+      seat.cutInDeclined = Rules.comboKey(g.tableCombo);
       seat.lastActionText = 'Bỏ lượt';
       g.lastEvent = { kind: 'pass', seatIndex, text: `${seat.name} bỏ lượt`, ts: Date.now() };
       localAdvance(room, seatIndex);

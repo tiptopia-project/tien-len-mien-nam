@@ -1029,6 +1029,14 @@
           <div class="result-total">Tổng: ${r.totalScore}</div>
         </div>
       `;
+      // Người về chót: lật bài còn lại trên tay
+      if (r.cards && r.cards.length) {
+        const hand = document.createElement('div');
+        hand.className = 'result-hand';
+        const styleId = CardStyles.getCurrentStyle().id;
+        r.cards.forEach((card) => hand.appendChild(CardStyles.createCardElement(card, { size: 'preview', styleId })));
+        row.appendChild(hand);
+      }
       list.appendChild(row);
     });
 
@@ -1043,13 +1051,9 @@
     $('homeCurrentStyleName').textContent = cur.name;
     const strip = $('homeStylePreview');
     strip.innerHTML = '';
-    const sampleCards = [
-      Rules.createCard(12, 3), // 2♥
-      Rules.createCard(11, 0)  // A♠
-    ];
-    sampleCards.forEach((c) => {
-      strip.appendChild(CardStyles.createCardElement(c, { size: 'preview', styleId: cur.id }));
-    });
+    // Đại diện cho meta: lá 2♥ và mặt sau bài
+    strip.appendChild(CardStyles.createCardElement(Rules.createCard(12, 3), { size: 'preview', styleId: cur.id }));
+    strip.appendChild(CardStyles.createCardBackElement({ size: 'preview', styleId: cur.id }));
   }
 
   function renderStyleGrid() {

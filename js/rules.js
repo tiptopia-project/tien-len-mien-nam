@@ -587,6 +587,32 @@
     g.chopChainCount = 0;
   }
 
+  // Hết ván: kèm bài còn lại của (những) người về chót vào kết quả để mọi người xem
+  function revealLastHands(room) {
+    const results = room.game.results || [];
+    const worst = Math.max(...results.map((r) => r.rank));
+    for (const r of results) {
+      const seat = room.seats[r.seatIndex];
+      if (r.rank === worst && seat) r.cards = seat.hand.slice();
+    }
+  }
+
+  const comboKey = (combo) => combo.cards.map((c) => c.id).join(',');
+
+  // Ghế còn giữ 4 đôi thông chặt được bài trên bàn mà chưa từ chối bộ bài này (null nếu không có)
+  function findCutInSeat(room) {
+    const g = room.game;
+    if (!g.tableCombo || !room.rules.allowChop) return null;
+    for (let step = 1; step <= 4; step++) {
+      const i = (g.tableOwner + step) % 4;
+      const s = room.seats[i];
+      if (!s || i === g.tableOwner || s.ngop || !s.hand.length) continue;
+      if (s.cutInDeclined === comboKey(g.tableCombo)) continue;
+      if (hasFourPairSeqCutIn(s.hand, g.tableCombo, room.rules)) return i;
+    }
+    return null;
+  }
+
   // Penalty calculation for leftover special cards ("Thối heo / Thối hàng")
   function calculateLeftoverPenalty(hand) {
     if (!hand || hand.length === 0) return { points: 0, tags: [] };
@@ -710,6 +736,9 @@
     calculateLeftoverPenalty,
     chopPenaltyUnits,
     trackChop,
+    revealLastHands,
+    comboKey,
+    findCutInSeat,
     settleChop,
     isUnstoppable,
     findCardHolder,
