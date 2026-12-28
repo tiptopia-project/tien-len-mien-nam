@@ -892,6 +892,7 @@ function handleClientMessage(client, raw) {
   } catch (_) {
     return;
   }
+  if (!msg || typeof msg !== 'object') return;
 
   if (msg.name) client.name = String(msg.name).trim().slice(0, 10) || 'Khách';
   if (msg.avatar) client.avatar = String(msg.avatar).slice(0, 4);
@@ -1062,6 +1063,13 @@ function handleClientMessage(client, raw) {
 // =========================================================
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
+
+  // Đường dẫn nhẹ cho cron giữ server thức
+  if (urlPath === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    res.end('ok');
+    return;
+  }
 
   // Public game configuration
   if (urlPath === '/api/config' && req.method === 'GET') {
@@ -1273,6 +1281,10 @@ server.on('error', (err) => {
   }
   throw err;
 });
+
+// Tránh 502 chập chờn khi chạy sau proxy của Render
+server.keepAliveTimeout = 120000;
+server.headersTimeout = 121000;
 
 server.listen(PORT, () => {
   const lanIp = getLocalLanIp();
