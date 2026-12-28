@@ -191,7 +191,7 @@
     },
     onLeftRoom() {
       roomState = null;
-      document.querySelectorAll('.deal-layer').forEach((el) => el.remove());
+      document.querySelectorAll('.deal-layer, .hopeless-text').forEach((el) => el.remove());
       shownResultsKey = '';
       heardRanks = { round: -1, count: 0 };
       selectedIds.clear();
@@ -594,6 +594,46 @@
     renderTurnAndOwner(g, myIdx, shown && shown.cards && shown.cards.length ? shownOwner : null);
     renderHand();
     updateActionControls();
+    autoPassIfHopeless();
+  }
+
+  // Đến lượt mình mà không đủ bài để đỡ sảnh / xám chi / đôi: hiện chữ rồi tự bỏ lượt
+  let hopelessKey = '';
+  function hopelessTurnKey() {
+    const g = roomState && roomState.game;
+    const me = getViewerSeat();
+    if (!g || !me || roomState.phase !== 'playing' || !isMyTurn()) return '';
+    const combo = g.tableCombo;
+    if (!combo || !['straight', 'triple', 'pair'].includes(combo.type)) return '';
+    const left = (me.hand || []).length;
+    if (!left || combo.cards.length <= left) return '';
+    return `${roomState.code}:${roomState.roundNumber}:${g.lastEvent && g.lastEvent.ts}`;
+  }
+
+  function autoPassIfHopeless() {
+    const key = hopelessTurnKey();
+    if (key === hopelessKey) return;
+    hopelessKey = key;
+    if (!key) return;
+
+    // Bỏ lượt ngay; setTimeout 0 để lần vẽ bàn hiện tại chạy xong đã
+    setTimeout(() => {
+      if (hopelessTurnKey() !== key) return;
+      selectedIds.clear();
+      net.passTurn();
+      showHopelessText();
+    }, 0);
+  }
+
+  // Hiệu ứng chạy sau khi đã bỏ lượt, tự biến mất
+  function showHopelessText() {
+    document.querySelectorAll('.hopeless-text').forEach((el) => el.remove());
+    const el = document.createElement('div');
+    el.className = 'hopeless-text';
+    el.innerHTML = '<span>Lực bất tòng tâm</span>';
+    document.body.appendChild(el);
+    Audio.sfxHopeless();
+    setTimeout(() => el.remove(), 1600);
   }
 
   // Vàng = đang đến lượt ai, xanh ngọc = bài trên bàn là của ai

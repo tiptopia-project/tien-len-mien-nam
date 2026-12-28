@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-28T04:38:27.603Z",
+  "updatedAt": "2026-12-28T06:51:18.235Z",
   "branding": {
     "announcement": "",
     "title": "Tiến Lên Miền Tây",
@@ -57,13 +57,13 @@
         "a_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798432700/tien-len-mien-nam/tu-tien/a_hearts_1798432699761.png",
         "a_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798388062/tien-len-mien-nam/tu-tien/a_spades_1798388059538.png",
         "k_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798431281/tien-len-mien-nam/tu-tien/k_hearts_1798431278584.png",
-        "k_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798428061/tien-len-mien-nam/tu-tien/k_clubs_1798428041218.png",
+        "k_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798440193/tien-len-mien-nam/tu-tien/k_clubs_1798440188361.png",
         "k_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798390156/tien-len-mien-nam/tu-tien/k_diamonds_1798390154094.png",
-        "k_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798432486/tien-len-mien-nam/tu-tien/k_spades_1798432485668.png",
+        "k_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798437719/tien-len-mien-nam/tu-tien/k_spades_1798437715522.png",
         "q_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798395046/tien-len-mien-nam/tu-tien/q_hearts_1798395043819.png",
         "q_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798396204/tien-len-mien-nam/tu-tien/q_clubs_1798396201985.png",
         "q_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798396770/tien-len-mien-nam/tu-tien/q_diamonds_1798396767311.png",
-        "q_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798397857/tien-len-mien-nam/tu-tien/q_spades_1798397854965.png"
+        "q_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798440673/tien-len-mien-nam/tu-tien/q_spades_1798440670353.png"
       }
     }
   ]

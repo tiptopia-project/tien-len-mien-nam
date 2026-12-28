@@ -38,7 +38,7 @@
     osc.stop(now + duration + 0.02);
   }
 
-  function playNoiseBurst(duration, freq, volume) {
+  function playNoiseBurst(duration, freq, volume, delay) {
     if (muted) return;
     const ac = ensureContext();
     if (!ac) return;
@@ -62,14 +62,14 @@
     src.connect(filter);
     filter.connect(gain);
     gain.connect(ac.destination);
-    src.start();
+    src.start(ac.currentTime + (delay || 0)); // delay tính bằng giây
   }
 
   // Âm thanh từ file: default / saomadoduoc / nhaydi = combo hình, set1 = 1 heo, set2 = từ 2 heo và chặt heo, chientruong = không thể cản, rank1 / rank2 / rank3 = về nhất / nhì / ba
   const CLIPS = {};
   const playing = {};
   const startedAt = {};
-  ['default', 'saomadoduoc', 'nhaydi-ngan', 'set1', 'set2', 'chientruong', 'rank1', 'rank2', 'rank3', 'kiem', 'gietngop', 'xamco'].forEach((name) => {
+  ['default', 'saomadoduoc', 'nhaydi-ngan', 'set1', 'set2', 'chientruong', 'rank1', 'rank2', 'rank3', 'kiem', 'gietngop', 'xamco', 'help'].forEach((name) => {
     if (typeof fetch !== 'function') return;
     // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
     const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
@@ -78,7 +78,7 @@
   });
 
   // Xám cô lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản" và giết ngộp
-  const KEEP_WITH_TRIPLE = ['xamco', 'chientruong', 'gietngop', 'rank3'];
+  const KEEP_WITH_TRIPLE = ['xamco', 'chientruong', 'gietngop', 'rank3', 'help'];
   let tripleAt = 0;
   const cutByTriple = (name, at) => !KEEP_WITH_TRIPLE.includes(name) && Math.abs(at - tripleAt) < 700;
 
@@ -145,6 +145,11 @@
     playClip('gietngop');
   }
 
+  // "Lực bất tòng tâm": chỉ máy của người bị bỏ lượt phát
+  function sfxHopeless() {
+    playClip('help');
+  }
+
   function sfxRank(rank) {
     playClip(`rank${rank}`);
   }
@@ -163,11 +168,18 @@
     }
   }
 
+  // Khớp với hiệu ứng chia bài trong app.js: lá bay trong 1,6 giây, lật ở giây 2,25
   function sfxDeal() {
-    for (let i = 0; i < 16; i++) {
-      setTimeout(() => {
-        playNoiseBurst(0.05, 1850 + (i % 3) * 180, 0.045);
-      }, i * 105);
+    // Tiếng "xoẹt" từng lá rời bộ bài
+    for (let i = 0; i < 26; i++) {
+      const at = i * 0.062;
+      playNoiseBurst(0.07, 2600 + (i % 4) * 320, 0.16, at);
+      // Tiếng lá chạm bàn, cứ 2 lá một lần
+      if (i % 2 === 0) playNoiseBurst(0.035, 620, 0.2, at + 0.3);
+    }
+    // Tiếng rẹt lật bài trên tay, cao dần
+    for (let i = 0; i < 13; i++) {
+      playNoiseBurst(0.045, 1500 + i * 190, 0.18, 2.25 + i * 0.022);
     }
   }
 
@@ -237,6 +249,7 @@
     sfxAce,
     sfxTriple,
     sfxNgop,
+    sfxHopeless,
     sfxTwo,
     sfxWin,
     sfxLose,
