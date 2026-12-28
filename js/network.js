@@ -525,8 +525,9 @@
         g.lastEvent = { kind: 'new_round', seatIndex: g.currentTurn, text: `${room.seats[g.currentTurn].name} cầm cái vòng mới!`, ts: Date.now() };
         return;
       }
+      // Người đánh bài lớn nhất đã về: người kế sau họ được hưởng sái
       if (contenders.length === 0) {
-        localResetTrick(room, justPlayedSeat);
+        localResetTrick(room, g.tableOwner);
         return;
       }
       const next = localFindNext(room, justPlayedSeat, false);
@@ -672,6 +673,7 @@
 
     function bannerDelay(room) {
       const ev = room.game.lastEvent;
+      if (ev && ev.kind === 'deal') return 1200; // chờ chia bài xong
       if (!ev || !ev.unstoppable) {
         // Máy cầm cái thì chờ một nhịp để mọi người kịp thấy bài vừa đánh
         return !room.game.tableCombo && room.game.shownCombo ? 1200 : 0;

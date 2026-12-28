@@ -432,6 +432,7 @@ function startGameInRoom(room) {
     seat.hand = Rules.sortByValue(hands[i]);
     seat.passed = false;
     seat.finishRank = null;
+    seat.ngop = false;
     seat.lastActionText = '';
   }
 
@@ -524,10 +525,12 @@ function finalizeRound(room, quitterIdx = -1) {
   clearBotTimer(room);
   room.phase = 'ended';
   const order = room.game.finishedOrder.filter((i) => i !== quitterIdx);
-  const remaining = occupiedSeats(room).filter((i) => !order.includes(i) && i !== quitterIdx);
+  const unfinished = occupiedSeats(room).filter((i) => !order.includes(i) && i !== quitterIdx);
+  const remaining = unfinished.filter((i) => !room.seats[i].ngop);
+  const ngop = unfinished.filter((i) => room.seats[i].ngop);
   remaining.sort((a, b) => room.seats[a].hand.length - room.seats[b].hand.length);
   // Người rời bàn giữa ván luôn đứng bét
-  const fullOrder = order.concat(remaining, quitterIdx >= 0 ? [quitterIdx] : []);
+  const fullOrder = order.concat(remaining, ngop, quitterIdx >= 0 ? [quitterIdx] : []);
   room.lastWinnerSeat = fullOrder[0];
 
   // Base placement points (fun virtual points)
@@ -544,11 +547,20 @@ function finalizeRound(room, quitterIdx = -1) {
     else tagsMap[seatIdx].push(pos === 1 ? 'Nhì' : 'Ba');
   });
 
+  // Mọi người bị ngộp đều chịu điểm chót; phần trừ thêm cộng cho người về Nhất
+  const lastPoints = basePoints[fullOrder.length - 1];
+  ngop.forEach((seatIdx) => {
+    const extra = basePoints[fullOrder.indexOf(seatIdx)] - lastPoints;
+    deltas[seatIdx] -= extra;
+    deltas[fullOrder[0]] += extra;
+    tagsMap[seatIdx] = ['Ngộp'];
+  });
+
   // Cóng & Thối penalties paid to winner (first place)
   const winner = fullOrder[0];
   for (let i = 0; i < 4; i++) {
     // Ván dừng sớm thì chỉ người rời bàn bị phạt cóng/thối
-    if (i === winner || (quitterIdx >= 0 && i !== quitterIdx)) continue;
+    if (i === winner || (quitterIdx >= 0 && i !== quitterIdx && !ngop.includes(i))) continue;
     const seat = room.seats[i];
     if (!seat) continue;
     if (seat.hand.length === 13) {
@@ -593,8 +605,13 @@ function finalizeRound(room, quitterIdx = -1) {
   };
 }
 
+// Còn bài và không bị giết ngộp
+function isStillPlaying(seat) {
+  return Boolean(seat) && !seat.ngop && seat.hand.length > 0;
+}
+
 function activeSeatsRemaining(room) {
-  return room.seats.filter((s) => s && s.hand.length > 0).map((s) => s.seatIndex);
+  return room.seats.filter(isStillPlaying).map((s) => s.seatIndex);
 }
 
 function resetTrickForLeader(room, leaderIdx) {
@@ -606,11 +623,11 @@ function resetTrickForLeader(room, leaderIdx) {
   for (const s of room.seats) {
     if (s) {
       s.passed = false;
-      if (s.hand.length > 0) s.lastActionText = '';
+      if (isStillPlaying(s)) s.lastActionText = '';
     }
   }
   let target = leaderIdx;
-  if (!room.seats[target] || room.seats[target].hand.length === 0) {
+  if (!isStillPlaying(room.seats[target])) {
     target = findNextTurnSeat(room, target, true);
   }
   room.game.currentTurn = target;
@@ -620,7 +637,7 @@ function findNextTurnSeat(room, fromSeat, ignorePassed) {
   for (let step = 1; step <= 4; step++) {
     const idx = (fromSeat + step) % 4;
     const s = room.seats[idx];
-    if (!s || s.hand.length === 0) continue;
+    if (!isStillPlaying(s)) continue;
     if (ignorePassed || !s.passed) return idx;
   }
   return fromSeat;
@@ -646,8 +663,9 @@ function advanceTurn(room, justPlayedSeat) {
     };
     return;
   }
+  // Người đánh bài lớn nhất đã về: người kế sau họ được hưởng sái
   if (contenders.length === 0) {
-    resetTrickForLeader(room, justPlayedSeat);
+    resetTrickForLeader(room, g.tableOwner);
     return;
   }
 
@@ -671,14 +689,14 @@ function applyUnstoppable(room, seatIndex) {
   const text = `${room.seats[seatIndex].name} đánh ${combo.label} — không ai cản được!`;
 
   // Còn dưới 2 người có bài thì ván kết thúc
-  if (room.seats.filter((s) => s && s.hand.length > 0).length <= 1) {
+  if (activeSeatsRemaining(room).length <= 1) {
     advanceTurn(room, seatIndex);
   } else {
     // Mọi người khác coi như bỏ lượt. Người đánh cầm cái vòng mới;
     // nếu vừa hết bài thì người kế tiếp theo vòng được đánh.
     resetTrickForLeader(room, seatIndex);
     room.seats.forEach((s, idx) => {
-      if (s && idx !== seatIndex && s.hand.length > 0) s.lastActionText = 'Bỏ lượt';
+      if (idx !== seatIndex && isStillPlaying(s)) s.lastActionText = 'Bỏ lượt';
     });
     g.shownCombo = combo;
     g.shownOwner = seatIndex;
@@ -690,6 +708,7 @@ function applyPlay(room, seatIndex, cardIds) {
   if (room.phase !== 'playing' || !room.game) return { ok: false, error: 'Ván chơi chưa bắt đầu.' };
   const seat = room.seats[seatIndex];
   if (!seat) return { ok: false, error: 'Không tìm thấy ghế.' };
+  if (seat.ngop) return { ok: false, error: 'Bạn đã bị giết ngộp.' };
   const g = room.game;
 
   const isCurrentTurn = g.currentTurn === seatIndex;
@@ -770,19 +789,36 @@ function applyPlay(room, seatIndex, cardIds) {
     ts: Date.now()
   };
 
+  let justNgop = false;
   if (seat.hand.length === 0 && !g.finishedOrder.includes(seatIndex)) {
     g.finishedOrder.push(seatIndex);
     seat.finishRank = g.finishedOrder.length;
     seat.lastActionText = `Về #${seat.finishRank}`;
+
+    // Giết ngộp: có người về Nhất mà người khác chưa đánh được lá nào
+    if (seat.finishRank === 1) {
+      for (const s of room.seats) {
+        if (s && s.hand.length === 13) {
+          s.ngop = true;
+          s.lastActionText = 'Ngộp';
+          justNgop = true;
+        }
+      }
+    }
   }
 
   const opponentCounts = room.seats
     .filter((s, idx) => s && idx !== seatIndex)
-    .map((s) => s.hand.length);
+    .map((s) => (s.ngop ? 0 : s.hand.length));
   if (Rules.isUnstoppable(check.combo, opponentCounts)) {
     applyUnstoppable(room, seatIndex);
   } else {
     advanceTurn(room, seatIndex);
+  }
+  if (justNgop) {
+    g.lastEvent.ngop = true;
+    // Giết ngộp lấn át: vẫn bỏ lượt như "Không thể cản" nhưng không chiếu hiệu ứng, không phát tiếng
+    delete g.lastEvent.unstoppable;
   }
   // Đánh xong mà vòng reset ngay (những người khác đã bỏ lượt): vẫn giữ bài trên bàn
   if (!g.tableCombo) {
@@ -818,11 +854,14 @@ function applyPass(room, seatIndex) {
 
 function bannerDelay(room) {
   const ev = room.game.lastEvent;
+  if (ev && ev.kind === 'deal') return 1200; // chờ chia bài xong
+  const ngopMs = ev && ev.ngop ? 1900 : 0;
   if (!ev || !ev.unstoppable) {
+    if (ngopMs) return ngopMs;
     // Máy cầm cái thì chờ một nhịp để mọi người kịp thấy bài vừa đánh
     return !room.game.tableCombo && room.game.shownCombo ? 1200 : 0;
   }
-  return ev.kind === 'chop' ? 3800 : 1900;
+  return (ev.kind === 'chop' ? 3800 : 1900) + ngopMs;
 }
 
 function scheduleBotIfNeeded(room) {
@@ -835,7 +874,7 @@ function scheduleBotIfNeeded(room) {
   room.botTimer = setTimeout(() => {
     if (room.phase !== 'playing' || !room.game || room.game.currentTurn !== seatIdx) return;
     const oppCounts = room.seats
-      .filter((s, i) => s && i !== seatIdx && s.hand.length > 0)
+      .filter((s, i) => i !== seatIdx && isStillPlaying(s))
       .map((s) => s.hand.length);
 
     const move = AI.chooseMove(seat.hand, room.game.tableCombo, {

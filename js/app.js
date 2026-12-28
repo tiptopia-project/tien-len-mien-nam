@@ -20,7 +20,7 @@
   let lastRenderedTableKey = '';
   let lastRenderedHandKey = '';
   let pendingAutoStartOnline = false;
-  let shownResultsRound = -1;
+  let shownResultsKey = ''; // mã bàn + số ván đã hiện bảng tổng kết
   let isDraggingSelect = false;
   let dragTargetState = true;
   let dragSeenIds = new Set();
@@ -144,7 +144,7 @@
       }
 
       if (state.phase === 'lobby') {
-        shownResultsRound = -1;
+        shownResultsKey = '';
         closeModal('modalResults');
         showView('viewLobby');
         renderLobby();
@@ -165,12 +165,23 @@
         }
         renderTable(prevTurn);
         handleLastEventSound();
+        const ev0 = state.game && state.game.lastEvent;
+        if (state.phase === 'playing' && ev0 && ev0.kind === 'deal' && ev0.ts !== dealtTs) {
+          dealtTs = ev0.ts;
+          playDealAnimation(state);
+        }
 
-        if (state.phase === 'ended' && state.game && state.game.results && shownResultsRound !== state.roundNumber) {
-          shownResultsRound = state.roundNumber;
+        if (state.phase === 'ended' && state.game && state.game.results && shownResultsKey !== `${state.code}:${state.roundNumber}`) {
+          const key = `${state.code}:${state.roundNumber}`;
+          shownResultsKey = key;
           const ev = state.game.lastEvent;
-          const wait = ev && ev.unstoppable ? 2000 : 750;
-          setTimeout(() => showResultsModal(state), wait);
+          const wait = ev && ev.ngop ? (ev.unstoppable ? 3900 : 2000) : ev && ev.unstoppable ? 2000 : 750;
+          setTimeout(() => {
+            // Bỏ qua nếu trong lúc chờ đã rời bàn hoặc ván mới đã bắt đầu
+            if (roomState && roomState.phase === 'ended' && `${roomState.code}:${roomState.roundNumber}` === key) {
+              showResultsModal(roomState);
+            }
+          }, wait);
         }
       }
     },
@@ -180,6 +191,7 @@
     },
     onLeftRoom() {
       roomState = null;
+      shownResultsKey = '';
       heardRanks = { round: -1, count: 0 };
       selectedIds.clear();
       lastRenderedTableKey = null; // ép vẽ lại bàn, kể cả khi bàn trống
@@ -257,15 +269,36 @@
     if (count <= 2) Audio.sfxRank(count);
   }
 
+  let lastAceKey = '';
+  let lastTripleKey = '';
+
   function handleLastEventSound() {
     const g = roomState && roomState.game;
     if (!g || !g.lastEvent || g.lastEvent.ts === lastEventTs) return;
     lastEventTs = g.lastEvent.ts;
     clearTimeout(showUnstoppable._timer);
 
+    // A lẻ vừa đánh: nhận theo lá bài, vì sự kiện có thể đã đổi thành "vòng mới" / "hết ván"
+    const played = g.tableCombo || g.shownCombo;
+    if (played && played.type === 'single' && played.top.rank === 11) {
+      const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
+      if (key !== lastAceKey) {
+        lastAceKey = key;
+        Audio.sfxAce();
+      }
+    }
+
+    if (played && played.type === 'triple') {
+      const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
+      if (key !== lastTripleKey) {
+        lastTripleKey = key;
+        if (!g.lastEvent.unstoppable) Audio.sfxTriple();
+      }
+    }
+
     switch (g.lastEvent.kind) {
       case 'play':
-        Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
+        if (!played || played.type !== 'triple') Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
         if (g.cutInSeat !== null && g.cutInSeat !== undefined) {
           showDramaticBanner('CẮT VÒNG!', g.lastEvent.text, '#8be9ff');
         }
@@ -292,13 +325,23 @@
     }
 
     if (g.lastEvent.unstoppable) showUnstoppable(g.lastEvent);
+    if (g.lastEvent.ngop) showNgop(g.lastEvent);
+  }
+
+  // Giết ngộp: chiếu sau các hiệu ứng chặt / không thể cản
+  function showNgop(ev) {
+    const delay = (ev.kind === 'chop' ? 1900 : 0) + (ev.unstoppable ? 1900 : 0);
+    setTimeout(() => {
+      Audio.sfxNgop();
+      showDramaticBanner('GIẾT NGỘP!', '', '#ff5a5a');
+    }, delay);
   }
 
   // Nếu vừa chặt vừa không thể cản thì chiếu lần lượt hai hiệu ứng
   function showUnstoppable(ev) {
     const show = () => {
       Audio.sfxUnstoppable();
-      showDramaticBanner('KHÔNG THỂ CẢN!', ev.unstoppable, '#ff8a6b');
+      showDramaticBanner('KHÔNG THỂ CẢN!', '', '#ff8a6b');
     };
     if (ev.kind === 'chop') showUnstoppable._timer = setTimeout(show, 1900);
     else show();
@@ -387,6 +430,64 @@
       return roomState.vsAI && humans === 1 ? CardStyles.getCurrentStyleId() : fallback;
     }
     return CardStyles.getStyles().some((s) => s.id === seat.styleId) ? seat.styleId : fallback;
+  }
+
+  // Chia bài: lá úp bay từ giữa bàn về từng người, rồi bài của mình lật ra.
+  // Tổng ~2,3 giây; máy chờ thêm ở bannerDelay trước khi đánh nước đầu.
+  let dealtTs = 0;
+
+  function playDealAnimation(state) {
+    document.querySelectorAll('.deal-layer').forEach((el) => el.remove());
+    const hand = $('handCards');
+    hand.classList.remove('is-dealing');
+    if (!hand.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const myIdx = getViewerSeatIndex();
+    const spots = ['handContainer', 'seatRight', 'seatTop', 'seatLeft'];
+    const targets = [];
+    for (let step = 0; step < 4; step++) {
+      if (!state.seats[(myIdx + step) % 4]) continue;
+      const r = $(spots[step]).getBoundingClientRect();
+      targets.push({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    }
+    const c = $('tableComboCards').parentElement.getBoundingClientRect();
+    const from = { x: c.left + c.width / 2, y: c.top + c.height / 2 };
+
+    const layer = document.createElement('div');
+    layer.className = 'deal-layer';
+    document.body.appendChild(layer);
+    hand.classList.add('is-dealing');
+
+    const total = 13 * targets.length;
+    const gap = 1600 / total;
+    const styleId = CardStyles.getCurrentStyle().id;
+    for (let i = 0; i < total; i++) {
+      const to = targets[i % targets.length];
+      const card = CardStyles.createCardBackElement({ size: 'seat', styleId });
+      card.style.left = `${from.x}px`;
+      card.style.top = `${from.y}px`;
+      layer.appendChild(card);
+      card.animate(
+        [
+          { transform: 'translate(-50%, -50%) rotate(0deg) scale(0.85)', opacity: 1 },
+          { opacity: 1, offset: 0.85 },
+          { transform: `translate(-50%, -50%) translate(${to.x - from.x}px, ${to.y - from.y}px) rotate(${360 + (i % 5) * 6}deg) scale(0.55)`, opacity: 0 }
+        ],
+        { duration: 420, delay: i * gap, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'both' }
+      );
+    }
+
+    setTimeout(() => {
+      if (!layer.isConnected) return; // đã có lượt chia mới
+      layer.remove();
+      hand.classList.remove('is-dealing');
+      Array.from(hand.children).forEach((el, i) => {
+        el.animate(
+          [{ opacity: 0, translate: '0 18px' }, { opacity: 1, translate: '0 0' }],
+          { duration: 160, delay: i * 14, easing: 'ease-out', fill: 'backwards' }
+        );
+      });
+    }, 2050);
   }
 
   function renderTable(prevTurn) {

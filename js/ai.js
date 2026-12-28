@@ -8,99 +8,61 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Rules) {
   'use strict';
 
-  function countRankOccurrences(hand) {
-    const counts = new Map();
-    for (const c of hand) {
-      counts.set(c.rank, (counts.get(c.rank) || 0) + 1);
+  // =========================================================
+  // Đánh giá bài còn lại: chia tay bài thành ít bộ nhất, ít "cóc" yếu nhất
+  // =========================================================
+  const memo = new Map();
+
+  // Chi phí của một bộ: càng nhỏ càng khó thoát; heo và hàng giúp giành lại cái (chi phí âm)
+  function groupCost(type, top, size) {
+    if (type === 'bomb') return -12;
+    if (top === 12) return -5 * size;
+    return 10 - top * 0.6;
+  }
+
+  function planCost(counts) {
+    const key = counts.join('');
+    const cached = memo.get(key);
+    if (cached !== undefined) return cached;
+
+    let r = 0;
+    while (r < 13 && counts[r] === 0) r++;
+    if (r === 13) return 0;
+
+    let best = Infinity;
+    const attempt = (ranks, each, cost) => {
+      for (const x of ranks) counts[x] -= each;
+      best = Math.min(best, cost + planCost(counts));
+      for (const x of ranks) counts[x] += each;
+    };
+
+    for (let n = 1; n <= counts[r]; n++) {
+      attempt([r], n, n === 4 && r < 12 ? groupCost('bomb') : groupCost('set', r, n));
     }
+    // Sảnh và đôi thông (không chứa heo)
+    for (const each of [1, 2]) {
+      const run = [];
+      for (let x = r; x < 12 && counts[x] >= each; x++) {
+        run.push(x);
+        if (run.length >= 3) {
+          attempt(run.slice(), each, each === 2 ? groupCost('bomb') : groupCost('run', x, run.length));
+        }
+      }
+    }
+
+    if (memo.size > 50000) memo.clear();
+    memo.set(key, best);
+    return best;
+  }
+
+  function toCounts(cards) {
+    const counts = new Array(13).fill(0);
+    for (const c of cards) counts[c.rank]++;
     return counts;
   }
 
-  // Evaluate how strongly a play preserves hand structure and sheds low cards
-  function scorePlay(play, hand, tableCombo, context) {
-    const combo = play.combo;
-    const remainingCount = hand.length - combo.length;
-    const counts = countRankOccurrences(hand);
-    const minOpponentCards = Math.min(...(context.opponentCounts || [13]));
-
-    // Always finish the game immediately if possible
-    if (remainingCount === 0) return 100000;
-
-    let score = 0;
-
-    // Prefer shedding more cards when leading or building advantage
-    score += combo.length * (tableCombo ? 24 : 38);
-
-    // Strongly prefer playing lower cards early, higher cards when opponents are close to winning
-    const urgency = minOpponentCards <= 3 ? 1 : minOpponentCards <= 6 ? 0.5 : 0;
-    if (urgency > 0.7) {
-      // Block opponents from going out
-      score += combo.topValue * 2.2;
-    } else {
-      score -= combo.topValue * 2.6;
-    }
-
-    // Avoid breaking pairs / triples / four-of-a-kinds unnecessarily
-    if (combo.type === 'single') {
-      const rankCount = counts.get(combo.top.rank) || 1;
-      if (rankCount === 2) score -= 55;
-      else if (rankCount === 3) score -= 80;
-      else if (rankCount === 4) score -= 180;
-    } else if (combo.type === 'pair') {
-      const rankCount = counts.get(combo.top.rank) || 2;
-      if (rankCount === 3) score -= 45;
-      else if (rankCount === 4) score -= 160;
-    } else if (combo.type === 'triple') {
-      const rankCount = counts.get(combo.top.rank) || 3;
-      if (rankCount === 4) score -= 150;
-    }
-
-    // Slightly penalize splitting a straight into a single (check neighbors)
-    if (combo.type === 'single' && combo.top.rank < 12) {
-      const r = combo.top.rank;
-      const hasLeft = counts.has(r - 1);
-      const hasRight = counts.has(r + 1);
-      if (hasLeft && hasRight) score -= 28;
-      else if (hasLeft || hasRight) score -= 10;
-    }
-
-    // Bonus for playing a clean straight or multi-card combo when leading
-    if (!tableCombo) {
-      if (combo.type === 'straight') score += 50 + combo.length * 14;
-      if (combo.type === 'triple') score += 45;
-      if (combo.type === 'pair') score += 30;
-      // Save 2s and chops for later unless hand is tiny
-      if (combo.cards.some(Rules.isTwoCard) && remainingCount > 2) {
-        score -= 110;
-      }
-      if (
-        (combo.type === 'four_kind' ||
-          combo.type === 'three_pair_seq' ||
-          combo.type === 'four_pair_seq') &&
-        remainingCount > combo.length + 1
-      ) {
-        score -= 140;
-      }
-    } else {
-      // Beating plays
-      if (play.isChop) {
-        // Chopping a Heo or Đôi Heo is great!
-        score += 220;
-      }
-      // Save Heo (2) if we have > 4 cards and no opponent is critically low
-      if (combo.cards.some(Rules.isTwoCard) && remainingCount > 4 && urgency < 0.8) {
-        score -= 75;
-      }
-      // If an opponent has 1 card left and table is single, avoid letting them pass-win
-      if (combo.type === 'single' && minOpponentCards === 1) {
-        score += combo.topValue * 6;
-      }
-    }
-
-    // Leave ourselves with few singletons when winning soon
-    if (remainingCount <= 2) score += 90;
-
-    return score;
+  function isBomb(combo) {
+    return combo.type === 'four_kind' || combo.type === 'three_pair_seq' || combo.type === 'four_pair_seq';
   }
 
   function chooseMove(hand, tableCombo, context) {
@@ -122,25 +84,61 @@
 
     if (plays.length === 0) return null;
 
-    // Limit candidate scoring slightly on very open hands for speed
-    const candidates = plays.length > 140 ? plays.slice(0, 140) : plays;
+    // Đánh hết được thì đánh ngay
+    const finisher = plays.find((p) => p.combo.length === hand.length);
+    if (finisher) return finisher.cards;
 
-    const scored = candidates.map((p) => ({
-      play: p,
-      score: scorePlay(p, hand, tableCombo, ctx)
-    }));
-    scored.sort((a, b) => b.score - a.score);
+    const minOpp = Math.min(...ctx.opponentCounts);
+    const before = planCost(toCounts(hand));
 
+    const scored = plays.map((p) => {
+      const used = new Set(p.cards.map((c) => c.id));
+      const rest = hand.filter((c) => !used.has(c.id));
+      const after = planCost(toCounts(rest));
+      const top = p.combo.top.rank;
+      const hasTwo = p.cards.some(Rules.isTwoCard);
+      // delta âm: bài còn lại gọn hơn; delta dương: phải xé bộ hoặc mất quân giữ cái
+      let value = -(after - before);
+      // Cùng hiệu quả thì đánh bộ nhỏ trước, giữ chất cao
+      value -= p.combo.topValue * 0.05;
+
+      if (!tableCombo) {
+        // Cầm cái: dọn cóc và bộ thấp trước, leo dần lên
+        value -= top * 1.1;
+        value += p.combo.length * 0.5;
+        if (hasTwo || isBomb(p.combo)) {
+          // Chỉ tung heo/hàng khi phần còn lại thoát được trong một lượt
+          const oneTurnLeft = plays.some((q) => q.combo.length === rest.length &&
+            q.cards.every((c) => !used.has(c.id)));
+          value += oneTurnLeft ? 40 : -30;
+        }
+        // Đối thủ sắp hết bài: tránh ra đúng loại họ có thể thoát
+        if (minOpp === 1 && p.combo.type === 'single') value += p.combo.topValue * 1.5 - 45;
+        if (minOpp === 2 && p.combo.type === 'pair') value += top * 2 - 15;
+      } else {
+        value -= top * 0.3;
+        if (p.isChop) value += 30;
+      }
+      return { play: p, value, delta: after - before };
+    });
+    scored.sort((a, b) => b.value - a.value);
     const best = scored[0];
 
-    // Strategic pass: don't waste a high 2 or chop prematurely on a low round
-    if (tableCombo && !ctx.hasPassedRound && hand.length > 5) {
-      const minOpp = Math.min(...ctx.opponentCounts);
-      const isDesperate = minOpp <= 2;
-      if (!isDesperate) {
-        if (best.score < -110 && Math.random() < 0.8) {
-          return null;
-        }
+    // Đang chặn bài: bỏ lượt nếu cái giá quá đắt (xé bộ, phí heo cho quân nhỏ)
+    if (tableCombo && !best.play.isChop && !ctx.hasPassedRound) {
+      // Còn đủ 13 lá thì cố ra bài để khỏi bị ngộp
+      let limit = hand.length === 13 ? 8 : 0;
+      if (minOpp <= 5) limit = 6;
+      if (minOpp <= 2 || hand.length <= 4) limit = 20;
+      // Bài trên bàn càng lớn thì càng đáng dùng quân mạnh để giành cái
+      if (tableCombo.top.rank >= 11) limit += 8;
+      if (best.delta > limit) return null;
+      // Đối thủ còn 1 lá: chặn bằng quân lẻ cao nhất có thể
+      if (minOpp === 1 && tableCombo.type === 'single') {
+        const high = scored
+          .filter((s) => s.delta <= limit)
+          .sort((a, b) => b.play.combo.topValue - a.play.combo.topValue)[0];
+        return high.play.cards;
       }
     }
 

@@ -69,13 +69,18 @@
   const CLIPS = {};
   const playing = {};
   const startedAt = {};
-  ['default', 'saomadoduoc', 'nhaydi-ngan', 'set1', 'set2', 'chientruong', 'rank1', 'rank2'].forEach((name) => {
+  ['default', 'saomadoduoc', 'nhaydi-ngan', 'set1', 'set2', 'chientruong', 'rank1', 'rank2', 'kiem', 'gietngop', 'xamco'].forEach((name) => {
     if (typeof fetch !== 'function') return;
     // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
     const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
     data.catch(() => {});
     CLIPS[name] = { data, buffer: null };
   });
+
+  // Xám cô lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản" và giết ngộp
+  const KEEP_WITH_TRIPLE = ['xamco', 'chientruong', 'gietngop'];
+  let tripleAt = 0;
+  const cutByTriple = (name, at) => !KEEP_WITH_TRIPLE.includes(name) && Math.abs(at - tripleAt) < 700;
 
   function playClip(name) {
     const clip = CLIPS[name];
@@ -91,11 +96,13 @@
     const now = Date.now();
     if (now - (startedAt[name] || 0) < 600) return;
     startedAt[name] = now;
+    if (cutByTriple(name, now)) return;
     if (!clip.buffer) {
       clip.buffer = clip.data.then((d) => new Promise((ok, fail) => ac.decodeAudioData(d, ok, fail)));
     }
     clip.buffer
       .then((buffer) => {
+        if (cutByTriple(name, now)) return;
         // rank1 chỉ bị tắt khi rank2 phát; rank2 thì không âm nào tắt được
         if (name === 'rank2' && playing.rank1) playing.rank1.stop();
         else if (!name.startsWith('rank') && playing[name]) playing[name].stop();
@@ -120,6 +127,24 @@
     playClip(count > 1 ? 'set2' : 'set1');
   }
 
+  // Đánh lẻ quân A
+  function sfxAce() {
+    playClip('kiem');
+  }
+
+  // Đánh 3 lá giống nhau
+  function sfxTriple() {
+    tripleAt = Date.now();
+    Object.keys(playing).forEach((key) => {
+      if (!KEEP_WITH_TRIPLE.includes(key)) playing[key].stop();
+    });
+    playClip('xamco');
+  }
+
+  function sfxNgop() {
+    playClip('gietngop');
+  }
+
   function sfxRank(rank) {
     playClip(`rank${rank}`);
   }
@@ -139,10 +164,10 @@
   }
 
   function sfxDeal() {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 16; i++) {
       setTimeout(() => {
         playNoiseBurst(0.05, 1850 + (i % 3) * 180, 0.045);
-      }, i * 52);
+      }, i * 105);
     }
   }
 
@@ -209,6 +234,9 @@
     sfxUnstoppable,
     sfxPicture,
     sfxRank,
+    sfxAce,
+    sfxTriple,
+    sfxNgop,
     sfxTwo,
     sfxWin,
     sfxLose,
