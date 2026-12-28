@@ -810,6 +810,7 @@
       el.addEventListener('pointerdown', (e) => {
         if (e.button !== undefined && e.button !== 0) return;
         Audio.unlock();
+        if (!selectedIds.has(card.id) && trySmartSelect(card.id)) return;
         isDraggingSelect = true;
         dragSeenIds = new Set([card.id]);
         dragTargetState = !selectedIds.has(card.id);
@@ -838,6 +839,84 @@
     const overlap = `${Math.floor(step - cardW)}px`;
     wrap.style.setProperty('--card-overlap', overlap);
     wrap.style.setProperty('--card-overlap-mobile', overlap);
+  }
+
+  // Chạm 1 lá: tìm bộ chứa lá đó đỡ được bài trên bàn, ưu tiên để lại ít bài rác nhất
+  function findSmartPick(hand, cardId, tableCombo, options) {
+    const tapped = hand.findIndex((c) => c.id === cardId);
+    if (tapped < 0 || !tableCombo) return null;
+    // Lá này tự đỡ được thì chọn bình thường
+    if (Rules.validatePlay([hand[tapped]], tableCombo, options).ok) return null;
+
+    const full = (1 << hand.length) - 1;
+    const pick = (mask) => hand.filter((_, i) => mask & (1 << i));
+    const known = new Map();
+    const isGroup = (mask) => {
+      if (!known.has(mask)) known.set(mask, Boolean(Rules.validatePlay(pick(mask), null, {}).ok));
+      return known.get(mask);
+    };
+
+    // Cách xếp phần bài còn lại thành bộ: [số lá rác, số lượt cần đánh]. Heo lẻ không tính là rác.
+    const memo = new Map([[0, [0, 0]]]);
+    const less = (a, b) => {
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+      return false;
+    };
+    const arrange = (mask) => {
+      if (memo.has(mask)) return memo.get(mask);
+      const low = mask & -mask;
+      const rest = mask ^ low;
+      const card = hand[31 - Math.clz32(low)];
+      const alone = arrange(rest);
+      let best = [alone[0] + (card.rank === 12 ? 0 : 1), alone[1] + 1];
+      for (let sub = rest; sub > 0; sub = (sub - 1) & rest) {
+        if (!isGroup(sub | low)) continue;
+        const r = arrange(rest ^ sub);
+        const next = [r[0], r[1] + 1];
+        if (less(next, best)) best = next;
+      }
+      memo.set(mask, best);
+      return best;
+    };
+
+    let bestScore = null;
+    let bestMask = 0;
+    for (let mask = 1; mask <= full; mask++) {
+      if (!(mask & (1 << tapped))) continue;
+      const cards = pick(mask);
+      if (cards.length < 2) continue;
+      const check = Rules.validatePlay(cards, tableCombo, options);
+      if (!check.ok) continue;
+      // Không phí hàng chặt, ít rác, ít lượt, rồi mới tới bộ nhỏ nhất (giữ bài to)
+      const top = Math.max(...cards.map((c) => c.rank * 4 + c.suit));
+      const score = [check.isChop ? 1 : 0, ...arrange(full ^ mask), top, cards.reduce((t, c) => t + c.rank * 4 + c.suit, 0)];
+      if (!bestScore || less(score, bestScore)) {
+        bestScore = score;
+        bestMask = mask;
+      }
+    }
+    return bestMask ? pick(bestMask).map((c) => c.id) : null;
+  }
+
+  let smartIds = []; // bộ vừa được gợi ý
+  function trySmartSelect(cardId) {
+    const g = roomState && roomState.game;
+    const me = getViewerSeat();
+    if (!g || !me || !me.hand || roomState.phase !== 'playing' || !g.tableCombo) return false;
+    // Chỉ gợi ý khi chưa chọn gì, hoặc đang giữ nguyên gợi ý trước (chạm lá khác để đổi bộ)
+    const untouched = selectedIds.size === smartIds.length && smartIds.every((id) => selectedIds.has(id));
+    if (selectedIds.size && !untouched) return false;
+
+    const ids = findSmartPick(me.hand, cardId, g.tableCombo, {
+      allowChop: roomState.rules.allowChop,
+      hasPassedRound: me.passed
+    });
+    if (!ids) return false;
+    selectedIds.clear();
+    ids.forEach((id) => selectedIds.add(id));
+    smartIds = ids;
+    toggleCardSelection(cardId, true); // đồng bộ giao diện + tiếng chọn
+    return true;
   }
 
   function toggleCardSelection(cardId, forceState) {
