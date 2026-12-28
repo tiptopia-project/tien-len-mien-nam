@@ -841,14 +841,17 @@
     wrap.style.setProperty('--card-overlap-mobile', overlap);
   }
 
-  // Chạm 1 lá: tìm bộ chứa lá đó đỡ được bài trên bàn, ưu tiên để lại ít bài rác nhất
-  function findSmartPick(hand, cardId, tableCombo, options) {
-    const tapped = hand.findIndex((c) => c.id === cardId);
-    if (tapped < 0 || !tableCombo) return null;
-    // Lá này tự đỡ được thì chọn bình thường
-    if (Rules.validatePlay([hand[tapped]], tableCombo, options).ok) return null;
+  // Tìm bộ chứa các lá wantedIds, ưu tiên để lại ít bài rác nhất.
+  // Có bài trên bàn: bộ phải đỡ được. Bàn trống: hai lá liền số gợi ý sảnh, hai lá cùng số gợi ý đôi / xám chi.
+  function findSmartPick(hand, wantedIds, tableCombo, options) {
+    const wanted = hand.reduce((m, c, i) => (wantedIds.includes(c.id) ? m | (1 << i) : m), 0);
+    if (!wanted) return null;
+    // Lá vừa chạm tự đỡ được thì chọn bình thường
+    if (tableCombo && Rules.validatePlay(hand.filter((c) => wantedIds.includes(c.id)), tableCombo, options).ok) return null;
 
     const full = (1 << hand.length) - 1;
+    const sameRank = new Set(hand.filter((c) => wantedIds.includes(c.id)).map((c) => c.rank)).size === 1;
+    const openTypes = sameRank ? ['pair', 'triple'] : ['straight'];
     const pick = (mask) => hand.filter((_, i) => mask & (1 << i));
     const known = new Map();
     const isGroup = (mask) => {
@@ -882,14 +885,15 @@
     let bestScore = null;
     let bestMask = 0;
     for (let mask = 1; mask <= full; mask++) {
-      if (!(mask & (1 << tapped))) continue;
+      if ((mask & wanted) !== wanted) continue;
       const cards = pick(mask);
       if (cards.length < 2) continue;
       const check = Rules.validatePlay(cards, tableCombo, options);
-      if (!check.ok) continue;
+      if (!check.ok || (!tableCombo && !openTypes.includes(check.combo.type))) continue;
       // Không phí hàng chặt, ít rác, ít lượt, rồi mới tới bộ nhỏ nhất (giữ bài to)
       const top = Math.max(...cards.map((c) => c.rank * 4 + c.suit));
-      const score = [check.isChop ? 1 : 0, ...arrange(full ^ mask), top, cards.reduce((t, c) => t + c.rank * 4 + c.suit, 0)];
+      // Bàn trống: cùng độ rác thì lấy sảnh dài hơn
+      const score = [check.isChop ? 1 : 0, ...arrange(full ^ mask), tableCombo ? 0 : -cards.length, top, cards.reduce((t, c) => t + c.rank * 4 + c.suit, 0)];
       if (!bestScore || less(score, bestScore)) {
         bestScore = score;
         bestMask = mask;
@@ -902,12 +906,26 @@
   function trySmartSelect(cardId) {
     const g = roomState && roomState.game;
     const me = getViewerSeat();
-    if (!g || !me || !me.hand || roomState.phase !== 'playing' || !g.tableCombo) return false;
-    // Chỉ gợi ý khi chưa chọn gì, hoặc đang giữ nguyên gợi ý trước (chạm lá khác để đổi bộ)
-    const untouched = selectedIds.size === smartIds.length && smartIds.every((id) => selectedIds.has(id));
-    if (selectedIds.size && !untouched) return false;
+    if (!g || !me || !me.hand || roomState.phase !== 'playing') return false;
 
-    const ids = findSmartPick(me.hand, cardId, g.tableCombo, {
+    let wanted = [cardId];
+    if (g.tableCombo) {
+      // Chỉ gợi ý khi chưa chọn gì, hoặc đang giữ nguyên gợi ý trước (chạm lá khác để đổi bộ)
+      const untouched = selectedIds.size === smartIds.length && smartIds.every((id) => selectedIds.has(id));
+      if (selectedIds.size && !untouched) return false;
+    } else {
+      // Bàn trống: đã chọn đúng 1 lá, chạm thêm lá liền số (sảnh) hoặc cùng số (đôi / xám chi)
+      if (selectedIds.size !== 1) return false;
+      const first = me.hand.find((c) => selectedIds.has(c.id));
+      const second = me.hand.find((c) => c.id === cardId);
+      if (!first || !second || Math.abs(first.rank - second.rank) > 1) return false;
+      // Đôi heo giữ nguyên, không tự kéo thêm con heo thứ ba
+      if (first.rank === second.rank && first.rank === 12) return false;
+      wanted = [first.id, second.id];
+    }
+
+    const ids = findSmartPick(me.hand, wanted, g.tableCombo, {
+      mustInclude3S: g.mustInclude3S && isMyTurn(),
       allowChop: roomState.rules.allowChop,
       hasPassedRound: me.passed
     });
