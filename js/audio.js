@@ -65,11 +65,11 @@
     src.start();
   }
 
-  // Âm thanh từ file: default / saomadoduoc / nhaydi = combo hình, set1 = 1 heo, set2 = từ 2 heo và chặt heo, chientruong = không thể cản, rank1 / rank2 = về nhất / nhì
+  // Âm thanh từ file: default / saomadoduoc / nhaydi = combo hình, set1 = 1 heo, set2 = từ 2 heo và chặt heo, chientruong = không thể cản, rank1 / rank2 / rank3 = về nhất / nhì / ba
   const CLIPS = {};
   const playing = {};
   const startedAt = {};
-  ['default', 'saomadoduoc', 'nhaydi-ngan', 'set1', 'set2', 'chientruong', 'rank1', 'rank2', 'kiem', 'gietngop', 'xamco'].forEach((name) => {
+  ['default', 'saomadoduoc', 'nhaydi-ngan', 'set1', 'set2', 'chientruong', 'rank1', 'rank2', 'rank3', 'kiem', 'gietngop', 'xamco'].forEach((name) => {
     if (typeof fetch !== 'function') return;
     // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
     const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
@@ -78,7 +78,7 @@
   });
 
   // Xám cô lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản" và giết ngộp
-  const KEEP_WITH_TRIPLE = ['xamco', 'chientruong', 'gietngop'];
+  const KEEP_WITH_TRIPLE = ['xamco', 'chientruong', 'gietngop', 'rank3'];
   let tripleAt = 0;
   const cutByTriple = (name, at) => !KEEP_WITH_TRIPLE.includes(name) && Math.abs(at - tripleAt) < 700;
 

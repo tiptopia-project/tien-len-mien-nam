@@ -191,6 +191,7 @@
     },
     onLeftRoom() {
       roomState = null;
+      document.querySelectorAll('.deal-layer').forEach((el) => el.remove());
       shownResultsKey = '';
       heardRanks = { round: -1, count: 0 };
       selectedIds.clear();
@@ -255,7 +256,7 @@
   }
 
   // Handle SFX and dramatic banners for latest game event
-  // Số người đã về ở ván hiện tại, để biết lúc nào có người mới về nhất / nhì
+  // Số người đã về ở ván hiện tại, để biết lúc nào có người mới về nhất / nhì / ba
   let heardRanks = { round: -1, count: 0 };
 
   function playRankSound(prevPhase, state) {
@@ -266,7 +267,7 @@
     heardRanks = { round: state.roundNumber, count };
     // prevPhase rỗng = mới vào / kết nối lại giữa ván: không phát lại
     if (!prevPhase || count <= before) return;
-    if (count <= 2) Audio.sfxRank(count);
+    if (count <= 3) Audio.sfxRank(count);
   }
 
   let lastAceKey = '';
@@ -432,8 +433,8 @@
     return CardStyles.getStyles().some((s) => s.id === seat.styleId) ? seat.styleId : fallback;
   }
 
-  // Chia bài: lá úp bay từ giữa bàn về từng người, rồi bài của mình lật ra.
-  // Tổng ~2,3 giây; máy chờ thêm ở bannerDelay trước khi đánh nước đầu.
+  // Chia bài: lá úp bay từ giữa bàn về từng người; bài của mình nằm úp trên tay rồi mới lật ra.
+  // Tổng ~2,6 giây; máy chờ thêm ở bannerDelay trước khi đánh nước đầu.
   let dealtTs = 0;
 
   function playDealAnimation(state) {
@@ -461,7 +462,31 @@
     const total = 13 * targets.length;
     const gap = 1600 / total;
     const styleId = CardStyles.getCurrentStyle().id;
+    const slots = state.seats[myIdx] ? Array.from(hand.querySelectorAll('.playing-card')) : [];
+    const backs = []; // lá úp nằm lại trên tay mình, chờ lật
     for (let i = 0; i < total; i++) {
+      // targets[0] là tay mình: mỗi lá bay đúng vào vị trí của nó và nằm úp ở đó
+      const slot = i % targets.length === 0 ? slots[i / targets.length] : null;
+      if (slot) {
+        const r = slot.getBoundingClientRect();
+        const back = CardStyles.createCardBackElement({ size: 'seat', styleId });
+        back.style.setProperty('--cw', `${r.width}px`);
+        back.style.setProperty('--ch', `${r.height}px`);
+        back.style.left = `${r.left}px`;
+        back.style.top = `${r.top}px`;
+        layer.appendChild(back);
+        backs.push(back);
+        const dx = from.x - (r.left + r.width / 2);
+        const dy = from.y - (r.top + r.height / 2);
+        back.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px) rotate(-12deg) scale(0.55)`, opacity: 1 },
+            { transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 }
+          ],
+          { duration: 420, delay: i * gap, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)', fill: 'forwards' }
+        );
+        continue;
+      }
       const to = targets[i % targets.length];
       const card = CardStyles.createCardBackElement({ size: 'seat', styleId });
       card.style.left = `${from.x}px`;
@@ -479,15 +504,18 @@
 
     setTimeout(() => {
       if (!layer.isConnected) return; // đã có lượt chia mới
-      layer.remove();
-      hand.classList.remove('is-dealing');
-      Array.from(hand.children).forEach((el, i) => {
-        el.animate(
-          [{ opacity: 0, translate: '0 18px' }, { opacity: 1, translate: '0 0' }],
-          { duration: 160, delay: i * 14, easing: 'ease-out', fill: 'backwards' }
-        );
+      // Lật lần lượt: mặt sau thu hẹp lại, mặt trước mở ra
+      const half = 140;
+      const step = 20;
+      backs.forEach((el, i) => {
+        el.animate([{ scale: '1 1' }, { scale: '0 1' }], { duration: half, delay: i * step, easing: 'ease-in', fill: 'forwards' });
       });
-    }, 2050);
+      hand.classList.remove('is-dealing');
+      slots.forEach((el, i) => {
+        el.animate([{ scale: '0 1' }, { scale: '1 1' }], { duration: half, delay: half + i * step, easing: 'ease-out', fill: 'backwards' });
+      });
+      setTimeout(() => layer.remove(), half + backs.length * step);
+    }, 2250);
   }
 
   function renderTable(prevTurn) {
