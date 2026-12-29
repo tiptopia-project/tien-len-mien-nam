@@ -181,7 +181,7 @@
     }
 
     // Nền chung cho các lá 3–10 của một chất: num_spades, num_hearts...
-    if (/^num_(spades|clubs|diamonds|hearts)$/.test(base)) return base;
+    if (/^num_(all|spades|clubs|diamonds|hearts)$/.test(base)) return base;
 
     const direct = base.match(/^(3|4|5|6|7|8|9|10|j|q|k|a|2)[_-](spades|clubs|diamonds|hearts)$/);
     // Lá 3–10 chỉ dùng nền chung, không nhận ảnh riêng
@@ -253,6 +253,12 @@
     `;
   }
 
+  // Ưu tiên nền riêng của chất, không có thì dùng nền chung num_all
+  function sharedBgId(suitKey, style) {
+    const own = `num_${suitKey}`;
+    return style.cards && style.cards[own] ? own : 'num_all';
+  }
+
   function createCardElement(card, options) {
     const opts = Object.assign(
       {
@@ -300,7 +306,7 @@
 
     // Lá 3–10 (rank 0–7): chỉ dùng nền chung theo chất, số và chất vẽ đè lên trên
     const isShared = card.rank <= 7;
-    const imgUrl = borrowed ? null : getCardImageUrl(isShared ? `num_${card.suitKey}` : card.id, style);
+    const imgUrl = borrowed ? null : getCardImageUrl(isShared ? sharedBgId(card.suitKey, style) : card.id, style);
     if (imgUrl) {
       const loadedClass = isShared ? 'has-shared-bg' : 'has-custom-img';
       const img = document.createElement('img');

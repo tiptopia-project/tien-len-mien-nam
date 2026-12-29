@@ -79,16 +79,8 @@
   text-shadow: none;
   font-family: 'Playfair Display', Georgia, serif;
   font-variant-numeric: lining-nums;
-  filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 3px #000);
-}
-
-/* Mảng tối mờ sau số để không chìm vào hoa văn vàng của nền */
-.playing-card.has-shared-bg .card-corner::before {
-  content: '';
-  position: absolute;
-  inset: -5px -7px;
-  z-index: -1;
-  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.88) 45%, transparent 75%);
+  /* Chỉ viền tối sát nét chữ để dễ đọc, không che nền */
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
 }
 
 /* Suit SVG sizing */

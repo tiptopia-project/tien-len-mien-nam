@@ -371,11 +371,19 @@
     renderCardSlots(deck);
   }
 
+  // Tải nền 3–10 lên thì chuyển bộ sang dùng nền riêng luôn
+  function useOwnNumberBg(deck, cardId) {
+    if (!cardId.startsWith('num_')) return;
+    deck.numberStyle = 'own';
+    $('deckNumberStyleSelect').value = 'own';
+  }
+
   function getAllCardSlots(deck) {
     const list = [{ id: 'back', title: 'Mặt sau bài', suit: 'back', isBack: true }];
+    list.push({ id: 'num_all', title: 'Nền 3–10 (cả 4 chất)', suit: 'num', card: Rules.createCard(0, 0) });
     for (let s = 0; s < 4; s++) {
       const sample = Rules.createCard(0, s);
-      if (!deck || !deck.numberStyle || deck.numberStyle === 'own') list.push({
+      list.push({
         id: `num_${sample.suitKey}`,
         title: `Nền 3–10 ${sample.suitSymbol}`,
         suit: sample.suitKey,
@@ -506,6 +514,7 @@
         const url = await uploadToCloudinary(f, deck.id, cardId);
         deck.cards = deck.cards || {};
         deck.cards[cardId] = url;
+        useOwnNumberBg(deck, cardId);
         okCount++;
         markDirty(true);
         renderCardSlots(deck);
@@ -726,6 +735,7 @@
         const url = await uploadToCloudinary(file, deck.id, cardId);
         deck.cards = deck.cards || {};
         deck.cards[cardId] = url;
+        useOwnNumberBg(deck, cardId);
         markDirty(true);
         renderCardSlots(deck);
         renderCustomDecksList();
