@@ -320,13 +320,18 @@
     lastEventTs = g.lastEvent.ts;
     clearTimeout(showUnstoppable._timer);
 
+    // Bộ bài mặc định không phát âm thanh riêng của lá hình và sám cô
+    // Xét theo bộ bài của người vừa đánh (đúng bộ đang hiện giữa bàn)
+    const ownerStyleId = getSeatStyleId(g.tableCombo ? g.tableOwner : g.shownOwner);
+    const plainDeck = !!(CardStyles.getStyles().find((s) => s.id === ownerStyleId) || CardStyles.getCurrentStyle()).isBuiltin;
+
     // A lẻ vừa đánh: nhận theo lá bài, vì sự kiện có thể đã đổi thành "vòng mới" / "hết ván"
     const played = g.tableCombo || g.shownCombo;
     if (played && played.type === 'single' && played.top.rank === 11) {
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastAceKey) {
         lastAceKey = key;
-        Audio.sfxAce();
+        if (!plainDeck) Audio.sfxAce();
       }
     }
 
@@ -334,13 +339,13 @@
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastTripleKey) {
         lastTripleKey = key;
-        if (!g.lastEvent.unstoppable) Audio.sfxTriple(played.top.rank);
+        if (!plainDeck && !g.lastEvent.unstoppable) Audio.sfxTriple(played.top.rank);
       }
     }
 
     switch (g.lastEvent.kind) {
       case 'play':
-        if (!played || played.type !== 'triple') Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
+        if (plainDeck || !played || played.type !== 'triple') Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
         if (g.cutInSeat !== null && g.cutInSeat !== undefined) {
           showDramaticBanner('CẮT VÒNG!', g.lastEvent.text, '#8be9ff');
         }
