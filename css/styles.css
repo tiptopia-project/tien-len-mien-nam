@@ -26,6 +26,16 @@
   --font-display: 'Playfair Display', Georgia, serif;
 }
 
+/* Tắt khung xanh khi chạm trên điện thoại (thuộc tính này được kế thừa) */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Chạm/bấm chuột không hiện viền focus; dùng bàn phím vẫn thấy */
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+
 *,
 *::before,
 *::after {
