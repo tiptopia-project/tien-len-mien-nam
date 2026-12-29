@@ -75,12 +75,18 @@
 }
 
 .playing-card.has-shared-bg .card-corner {
-  color: #f0d28c;
+  color: #fff;
   text-shadow: none;
   font-family: 'Playfair Display', Georgia, serif;
   font-variant-numeric: lining-nums;
-  /* Chỉ viền tối sát nét chữ để dễ đọc, không che nền */
-  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+  /* Viền đen quanh số và chất */
+  filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000)
+    drop-shadow(0 -1px 0 #000) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+}
+
+/* Rô và cơ màu vàng đậm */
+.playing-card.has-shared-bg.suit-red .card-corner {
+  color: #e6a100;
 }
 
 /* Suit SVG sizing */
