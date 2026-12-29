@@ -463,15 +463,38 @@
   // =========================================================
   // RENDER: Game Table
   // =========================================================
+  // Ưu tiên bộ của admin (khác bộ người chơi), thiếu thì lấy ngẫu nhiên bộ mặc định.
+  // Admin chỉ có 1 bộ thì máy dùng toàn bộ mặc định.
+  let botStyleSalt = { code: '', value: 0 };
+  function getBotStyleId(seatIdx) {
+    // Mỗi bàn bốc một lần, giữ nguyên qua các lần vẽ lại
+    if (botStyleSalt.code !== roomState.code) botStyleSalt = { code: roomState.code, value: Math.random() };
+    const mine = CardStyles.getCurrentStyleId();
+    const order = (id) => {
+      let h = 2166136261;
+      for (const ch of `${botStyleSalt.value}|${id}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+      return h >>> 0;
+    };
+    const shuffled = (list) => list.map((s) => s.id).filter((id) => id !== mine).sort((a, b) => order(a) - order(b));
+    const styles = CardStyles.getStyles();
+    const admin = styles.filter((s) => !s.isBuiltin);
+    const pool = [
+      ...(admin.length > 1 ? shuffled(admin) : []),
+      ...shuffled(styles.filter((s) => s.isBuiltin))
+    ];
+    const botSeats = roomState.seats.map((s, i) => (s && s.isBot ? i : -1)).filter((i) => i >= 0);
+    return pool.length ? pool[botSeats.indexOf(seatIdx) % pool.length] : mine;
+  }
+
   // Bộ bài hiển thị cho một ghế: bài trên bàn và mặt sau lá bài của người đó
   function getSeatStyleId(seatIdx) {
     const seat = roomState.seats[seatIdx];
     if (seatIdx === getViewerSeatIndex() || !seat) return CardStyles.getCurrentStyleId();
     const fallback = CardStyles.getDefaultStyleId();
     if (seat.isBot) {
-      // Chơi một mình với máy: máy dùng theo bộ của người chơi. Bàn nhiều người: máy dùng bộ mặc định
+      // Chơi một mình với máy: mỗi máy một bộ khác người chơi. Bàn nhiều người: máy dùng bộ mặc định
       const humans = roomState.seats.filter((s) => s && !s.isBot).length;
-      return roomState.vsAI && humans === 1 ? CardStyles.getCurrentStyleId() : fallback;
+      return roomState.vsAI && humans === 1 ? getBotStyleId(seatIdx) : fallback;
     }
     return CardStyles.getStyles().some((s) => s.id === seat.styleId) ? seat.styleId : fallback;
   }
