@@ -77,10 +77,11 @@
     CLIPS[name] = { data, buffer: null };
   });
 
-  // Xám cô lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản" và giết ngộp
+  // Xám cô lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản"
   const KEEP_WITH_TRIPLE = ['xamco', 'chientruong', 'gietngop', 'rank3', 'help'];
   let tripleAt = 0;
-  const cutByTriple = (name, at) => !KEEP_WITH_TRIPLE.includes(name) && Math.abs(at - tripleAt) < 700;
+  let tripleClip = '';
+  const cutByTriple = (name, at) => name !== tripleClip && !KEEP_WITH_TRIPLE.includes(name) && Math.abs(at - tripleAt) < 700;
 
   function playClip(name) {
     const clip = CLIPS[name];
@@ -132,17 +133,15 @@
     playClip('kiem');
   }
 
-  // Đánh 3 lá giống nhau
-  function sfxTriple() {
+  // Đánh 3 lá giống nhau: 3 lá A dùng saomadoduoc, 3 lá 2 dùng xamco, các xám cô còn lại dùng gietngop
+  function sfxTriple(rank) {
     tripleAt = Date.now();
+    // A = 11, 2 = 12
+    tripleClip = rank === 12 ? 'xamco' : rank === 11 ? 'saomadoduoc' : 'gietngop';
     Object.keys(playing).forEach((key) => {
-      if (!KEEP_WITH_TRIPLE.includes(key)) playing[key].stop();
+      if (key !== tripleClip && !KEEP_WITH_TRIPLE.includes(key)) playing[key].stop();
     });
-    playClip('xamco');
-  }
-
-  function sfxNgop() {
-    playClip('gietngop');
+    playClip(tripleClip);
   }
 
   // "Lực bất tòng tâm": chỉ máy của người bị bỏ lượt phát
@@ -248,7 +247,6 @@
     sfxRank,
     sfxAce,
     sfxTriple,
-    sfxNgop,
     sfxHopeless,
     sfxTwo,
     sfxWin,

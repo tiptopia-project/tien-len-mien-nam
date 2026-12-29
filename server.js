@@ -334,6 +334,8 @@ function buildPublicRoomState(room, viewerClientId) {
     game: room.game
       ? {
           currentTurn: room.game.currentTurn,
+          // Gửi số ms còn lại để không lệ thuộc đồng hồ của từng máy
+          turnLeftMs: room.turnDeadline ? Math.max(0, room.turnDeadline - Date.now()) : null,
           tableCombo: room.game.tableCombo,
           tableOwner: room.game.tableOwner,
           shownCombo: room.game.shownCombo,
@@ -351,7 +353,53 @@ function buildPublicRoomState(room, viewerClientId) {
   };
 }
 
+// Mỗi người có 30 giây cho một lượt, quá giờ xem như bỏ lượt
+const TURN_MS = 30000;
+
+function clearTurnTimer(room) {
+  clearTimeout(room.turnTimer);
+  room.turnTimer = null;
+  room.turnKey = '';
+  room.turnDeadline = 0;
+}
+
+// Gọi mỗi lần gửi trạng thái; chỉ đếm lại từ đầu khi sang lượt mới (máy không cần đếm)
+function armTurnTimer(room) {
+  const g = room.game;
+  const seat = g && room.seats[g.currentTurn];
+  if (room.phase !== 'playing' || !seat || seat.isBot) {
+    clearTurnTimer(room);
+    return;
+  }
+  const key = `${room.roundNumber}:${g.currentTurn}:${g.lastEvent.ts}`;
+  if (key === room.turnKey) return;
+  clearTurnTimer(room);
+  room.turnKey = key;
+  // Chưa tính giờ trong lúc chia bài / chiếu hiệu ứng
+  const wait = Math.max(g.lastEvent.kind === 'deal' ? 3000 : bannerDelay(room), (g.fxUntil || 0) - Date.now(), 0);
+  room.turnDeadline = Date.now() + wait + TURN_MS;
+  room.turnTimer = setTimeout(() => handleTurnTimeout(room, key), wait + TURN_MS);
+}
+
+function handleTurnTimeout(room, key) {
+  if (rooms.get(room.code) !== room || room.phase !== 'playing' || room.turnKey !== key) return;
+  const g = room.game;
+  const idx = g.currentTurn;
+  if (g.tableCombo) {
+    applyPass(room, idx);
+    return;
+  }
+  // Đang cầm cái mà hết giờ: mất lượt, người kế tiếp được đánh tự do
+  g.mustInclude3S = false;
+  resetTrickForLeader(room, findNextTurnSeat(room, idx, true));
+  room.seats[idx].lastActionText = 'Bỏ lượt';
+  g.lastEvent = { kind: 'pass', seatIndex: idx, text: `${room.seats[idx].name} hết giờ, bỏ lượt`, ts: Date.now() };
+  broadcastRoom(room);
+  scheduleBotIfNeeded(room);
+}
+
 function broadcastRoom(room) {
+  armTurnTimer(room);
   for (const seat of room.seats) {
     if (seat && !seat.isBot) {
       const client = clients.get(seat.playerId);
@@ -827,10 +875,8 @@ function applyPlay(room, seatIndex, cardIds) {
   const opponentCounts = room.seats
     .filter((s, idx) => s && idx !== seatIndex)
     .map((s) => (s.ngop ? 0 : s.hand.length));
-  if (justNgop) {
-    // Giết ngộp: kết thúc ván ngay
-    finalizeRound(room);
-  } else if (Rules.isUnstoppable(check.combo, opponentCounts)) {
+  // Giết ngộp: người bị ngộp dừng chơi và về chót, ván vẫn tiếp tục với những người đã ra được bài
+  if (Rules.isUnstoppable(check.combo, opponentCounts)) {
     applyUnstoppable(room, seatIndex);
   } else {
     advanceTurn(room, seatIndex);
@@ -923,6 +969,7 @@ function handleLeaveRoom(client) {
   // Không còn người thật (chỉ còn máy hoặc trống) thì hủy bàn
   if (!room.seats.some((s, i) => s && !s.isBot && i !== idx)) {
     clearBotTimer(room);
+    clearTurnTimer(room);
     rooms.delete(room.code);
     return;
   }

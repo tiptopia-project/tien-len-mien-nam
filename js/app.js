@@ -133,6 +133,10 @@
       const prevPhase = roomState ? roomState.phase : null;
       const prevTurn = roomState && roomState.game ? roomState.game.currentTurn : null;
       roomState = state;
+      const leftMs = state.phase === 'playing' && state.game ? state.game.turnLeftMs : null;
+      turnEndsAt = typeof leftMs === 'number' ? Date.now() + leftMs : 0;
+      // Chờ vẽ bàn xong rồi mới gắn số giây vào người đang đến lượt
+      setTimeout(showTurnClock, 0);
       playRankSound(prevPhase, state);
       closeModal('modalInvite');
 
@@ -208,6 +212,30 @@
     }
   });
 
+  // Đồng hồ đếm ngược trên người đang đến lượt
+  let turnEndsAt = 0;
+  function showTurnClock() {
+    const left = turnEndsAt ? Math.min(30, Math.max(0, Math.ceil((turnEndsAt - Date.now()) / 1000))) : null;
+    document.querySelectorAll('.seat-card, .self-seat-badge').forEach((el) => {
+      const active = left !== null && el.classList.contains('is-turn');
+      let clock = el.querySelector('.turn-clock');
+      if (active) {
+        if (!clock) {
+          clock = document.createElement('span');
+          clock.className = 'turn-clock';
+          clock.innerHTML = '<i class="bi bi-clock"></i><b></b>';
+          el.appendChild(clock);
+        }
+        clock.lastChild.textContent = `${left}s`;
+      } else if (clock) {
+        clock.remove();
+      }
+      el.classList.toggle('has-clock', active);
+      el.classList.toggle('is-urgent', active && left <= 10);
+    });
+  }
+  setInterval(showTurnClock, 250);
+
   function escapeHtml(str) {
     return String(str || '').replace(/[&<>"']/g, (m) => {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
@@ -268,8 +296,6 @@
     heardRanks = { round: state.roundNumber, count };
     // prevPhase rỗng = mới vào / kết nối lại giữa ván: không phát lại
     if (!prevPhase || count <= before) return;
-    // Giết ngộp thì chỉ phát tiếng giết ngộp, không phát tiếng về Nhất
-    if (count === 1 && g.lastEvent && g.lastEvent.ngop) return;
     if (count <= 3) Audio.sfxRank(count);
   }
 
@@ -308,7 +334,7 @@
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastTripleKey) {
         lastTripleKey = key;
-        if (!g.lastEvent.unstoppable) Audio.sfxTriple();
+        if (!g.lastEvent.unstoppable) Audio.sfxTriple(played.top.rank);
       }
     }
 
@@ -331,7 +357,6 @@
         Audio.sfxPass();
         break;
       case 'round_end': {
-        if (g.lastEvent.ngop) break;
         const myIdx = getViewerSeatIndex();
         if (g.results && g.results[0] && g.results[0].seatIndex === myIdx) Audio.sfxWin();
         else Audio.sfxLose();
@@ -348,10 +373,7 @@
   // Giết ngộp: chiếu sau các hiệu ứng chặt / không thể cản
   function showNgop(ev) {
     const delay = (ev.kind === 'chop' ? 1900 : 0) + (ev.unstoppable ? 1900 : 0);
-    setTimeout(() => {
-      Audio.sfxNgop();
-      showDramaticBanner('GIẾT NGỘP!', '', '#ff5a5a');
-    }, delay);
+    setTimeout(() => showDramaticBanner('GIẾT NGỘP!', '', '#ff5a5a'), delay);
   }
 
   // Nếu vừa chặt vừa không thể cản thì chiếu lần lượt hai hiệu ứng
@@ -564,7 +586,7 @@
       selfBadge.innerHTML = `
         <div class="seat-meta">
           <div class="seat-name">${escapeHtml(me.name)}</div>
-          <div class="seat-score">${me.score >= 0 ? '+' : ''}${me.score} điểm${me.finishRank ? ` • Về #${me.finishRank}` : ''}</div>
+          <div class="seat-score">${me.score >= 0 ? '+' : ''}${me.score} điểm${me.finishRank ? ` • Về #${me.finishRank}` : me.lastActionText === 'Ngộp' ? ' • Ngộp' : ''}</div>
         </div>
       `;
     }
@@ -654,23 +676,8 @@
     const playing = roomState.phase === 'playing';
     $('handContainer').classList.toggle('is-turn', playing && g.currentTurn === myIdx);
 
-    const wrap = $('tableComboCards');
-    let tag = $('tableOwnerTag');
-    if (!tag) {
-      tag = document.createElement('div');
-      tag.id = 'tableOwnerTag';
-      tag.className = 'table-owner-tag';
-      wrap.parentElement.insertBefore(tag, wrap);
-    }
-
-    const seat = owner === null || owner === undefined ? null : roomState.seats[owner];
-    tag.hidden = !seat;
-    $('selfSeatBadge').classList.toggle('is-last', Boolean(seat) && owner === myIdx);
-    if (!seat) return;
-    // Vị trí so với mình: 0 = dưới, 1 = phải, 2 = trên, 3 = trái
-    const arrow = ['⬇', '➡', '⬆', '⬅'][(owner - myIdx + 4) % 4];
-    const name = owner === myIdx ? 'Bạn' : escapeHtml(seat.name);
-    tag.innerHTML = `<span class="owner-arrow">${arrow}</span><b>${name}</b> vừa đánh`;
+    const hasOwner = owner !== null && owner !== undefined;
+    $('selfSeatBadge').classList.toggle('is-last', hasOwner && owner === myIdx);
   }
 
   // Xếp chồng các lá đánh ra sao cho sảnh dài vẫn nằm gọn trong bàn
@@ -736,6 +743,11 @@
       const tag = document.createElement('div');
       tag.className = 'seat-action-tag win';
       tag.textContent = `Về #${seat.finishRank}`;
+      container.appendChild(tag);
+    } else if (seat.lastActionText === 'Ngộp') {
+      const tag = document.createElement('div');
+      tag.className = 'seat-action-tag pass';
+      tag.textContent = 'Ngộp';
       container.appendChild(tag);
     } else if (seat.passed) {
       const tag = document.createElement('div');

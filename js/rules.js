@@ -587,13 +587,15 @@
     g.chopChainCount = 0;
   }
 
-  // Hết ván: kèm bài còn lại của (những) người về chót vào kết quả để mọi người xem
+  // Hết ván: kèm bài còn lại của (những) người về chót vào kết quả để mọi người xem.
+  // Ván có người bị ngộp thì xét bài tất cả những ai còn bài.
   function revealLastHands(room) {
     const results = room.game.results || [];
     const worst = Math.max(...results.map((r) => r.rank));
+    const hasNgop = results.some((r) => room.seats[r.seatIndex] && room.seats[r.seatIndex].ngop);
     for (const r of results) {
       const seat = room.seats[r.seatIndex];
-      if (r.rank === worst && seat) r.cards = seat.hand.slice();
+      if (seat && (r.rank === worst || (hasNgop && seat.hand.length))) r.cards = seat.hand.slice();
     }
   }
 

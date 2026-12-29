@@ -1597,7 +1597,7 @@ code {
 
 /* Bài trên tay: to hơn nhờ gộp nút và điểm vào một hàng */
 .view-table .hand-cards { min-height: calc(var(--hand-cw) * 1.45); }
-.view-table { --hand-cw: clamp(64px, min(21vw, 15vh), 120px); }
+.view-table { --hand-cw: clamp(64px, min(24vw, 17vh), 136px); }
 .view-table .hand-cards .playing-card { --cw: var(--hand-cw); --ch: calc(var(--hand-cw) * 1.45); }
 .view-table .hand-cards .corner-rank { font-size: calc(var(--hand-cw) * 0.24); }
 .view-table .hand-cards .corner-suit { width: calc(var(--hand-cw) * 0.18); height: calc(var(--hand-cw) * 0.18); }
@@ -1611,9 +1611,16 @@ code {
   .player-status-bar .action-bar { gap: 4px; }
   .player-status-bar .self-seat-badge { padding: 4px 8px; }
   .self-seat-badge .seat-name { max-width: 64px; }
-  .view-table .hand-cards .corner-rank { font-size: calc(var(--hand-cw) * 0.22); letter-spacing: -0.08em; }
+  .view-table .hand-cards .corner-rank { font-size: calc(var(--hand-cw) * 0.2); letter-spacing: -0.08em; }
+  .view-table .hand-cards .card-corner-tl { left: 3px; }
 }
 
+
+/* Màn hình thấp (điện thoại xoay ngang): giữ cỡ bài nhỏ để không đè lên chỗ ngồi */
+@media (max-height: 500px) {
+  .view-table { --hand-cw: 64px; }
+  .view-table .playing-card.card-size-table { --cw: 72px; }
+}
 
 /* Huy hiệu về Nhất / Nhì, cao bằng lá bài để bố cục không bị nhảy */
 .rank-badge {
@@ -1656,26 +1663,32 @@ code {
   white-space: nowrap;
 }
 .self-seat-badge.is-turn::after { content: 'Lượt của bạn'; bottom: auto; top: -11px; }
+/* Đang đếm ngược: hiện số giây, 10 giây cuối đổi đỏ */
+.seat-card.has-clock::after,
+.self-seat-badge.has-clock::after { display: none; }
+.turn-clock {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  translate: -50% 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1c1306;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.self-seat-badge .turn-clock { bottom: auto; top: -11px; }
+.is-urgent .turn-clock { background: #e5383b; color: #fff; }
 
 .hand-container { border-radius: 14px; border-top: 3px solid transparent; }
 .hand-container.is-turn { border-top-color: var(--gold); box-shadow: 0 -8px 20px -8px rgba(246, 184, 86, 0.8); }
-
-.table-owner-tag {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: rgba(6, 25, 40, 0.92);
-  border: 1.5px solid #5ee6ff;
-  color: #d9faff;
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-.table-owner-tag[hidden] { display: none; }
-.table-owner-tag b { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
-.owner-arrow { color: #5ee6ff; font-size: 15px; }
 
 /* Chữ hiện khi không đủ bài để đỡ (chỉ trên máy người chơi đó) */
 .hopeless-text {
@@ -1741,3 +1754,45 @@ code {
   padding-left: 14px;
 }
 .result-hand .playing-card { flex: none; width: 44px; height: 62px; --cw: 44px; --ch: 62px; margin-left: -26px; }
+
+/* =========================================================
+   Trang chủ trên điện thoại: chữ và logo nhỏ hơn, không tràn khung
+   ========================================================= */
+@media (max-width: 480px) {
+  .view-home .home-hero { margin: max(8px, env(safe-area-inset-top)) 0 8px; }
+  .view-home .hero-logo img { width: min(140px, 40vw, 21vh); }
+  .view-home .home-card { padding: 12px; min-width: 0; }
+  .view-home .field-label { font-size: 10px; }
+
+  /* Ô tên một hàng riêng, hai nút chia đôi hàng dưới */
+  .view-home .profile-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .view-home .profile-row > * { min-width: 0; }
+  .view-home .name-input-wrap input { width: 100%; height: 36px; font-size: 13px; }
+  .view-home .home-primary-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .view-home .home-primary-actions .btn-lg { height: 40px; min-width: 0; }
+  .view-home .home-primary-actions strong { font-size: 11px; }
+
+  .view-home .join-divider { font-size: 9.5px; margin: 10px 0 8px; }
+  .view-home .join-row { gap: 8px; }
+  .view-home .join-input { min-width: 0; height: 36px; font-size: 13px; }
+  .view-home #btnJoinRoom { flex-shrink: 0; height: 36px; padding: 0 14px; font-size: 12px; }
+
+  .view-home .style-strip { gap: 8px; padding: 8px 10px; }
+  .view-home .style-strip-info { min-width: 0; }
+  .view-home .style-strip-info .field-label { white-space: nowrap; }
+  .view-home .style-strip-info strong { font-size: 12.5px; white-space: nowrap; }
+  .view-home .style-strip-preview { gap: 5px; }
+  .view-home .style-strip-preview .playing-card { --cw: 36px; --ch: 52px; }
+  .view-home .style-strip-preview .center-suit-main { width: 12px; height: 12px; }
+  .view-home .style-strip-preview .corner-rank { font-size: 9px; }
+  .view-home .style-strip-preview .corner-suit { width: 7px; height: 7px; }
+  .view-home #btnChangeStyleStrip { flex-shrink: 0; padding: 6px 9px; font-size: 11px; white-space: nowrap; }
+
+  .view-home .live-rooms-head,
+  .view-home .live-rooms-head .link-btn { font-size: 11px; }
+  .view-home .room-row-item { gap: 8px; padding: 7px 9px; font-size: 11.5px; }
+  .view-home .room-row-item > div { min-width: 0; }
+  .view-home .room-row-item strong { font-size: 12px; }
+  .view-home .room-row-item small { display: block; margin: 0; font-size: 10.5px; }
+  .view-home .room-row-item .btn { flex-shrink: 0; padding: 5px 11px; font-size: 11px; }
+}

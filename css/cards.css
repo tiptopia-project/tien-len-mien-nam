@@ -21,7 +21,7 @@
 }
 
 .playing-card.card-size-table {
-  --cw: clamp(72px, min(22vw, 14vh), 128px);
+  --cw: clamp(80px, min(30vw, 18vh), 168px);
   --ch: calc(var(--cw) * 1.44);
   border-radius: 9px;
   cursor: default;
@@ -256,9 +256,9 @@
 }
 
 .card-size-table .ace-medallion {
-  width: 36px;
-  height: 36px;
-  padding: 6px;
+  width: calc(var(--cw) * 0.42);
+  height: calc(var(--cw) * 0.42);
+  padding: calc(var(--cw) * 0.07);
 }
 
 .card-size-preview .ace-medallion {
