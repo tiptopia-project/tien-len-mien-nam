@@ -872,7 +872,7 @@
   }
 
   // Tìm bộ chứa các lá wantedIds, ưu tiên để lại ít bài rác nhất.
-  // Có bài trên bàn: bộ phải đỡ được. Bàn trống: hai lá liền số gợi ý sảnh, hai lá cùng số gợi ý đôi / xám chi.
+  // Có bài trên bàn: bộ phải đỡ được. Bàn trống: hai lá khác số gợi ý sảnh, hai lá cùng số gợi ý đôi / xám chi.
   function findSmartPick(hand, wantedIds, tableCombo, options) {
     const wanted = hand.reduce((m, c, i) => (wantedIds.includes(c.id) ? m | (1 << i) : m), 0);
     if (!wanted) return null;
@@ -949,11 +949,11 @@
       const untouched = selectedIds.size === smartIds.length && smartIds.every((id) => selectedIds.has(id));
       if (selectedIds.size && !untouched) return false;
     } else {
-      // Bàn trống: đã chọn đúng 1 lá, chạm thêm lá liền số (sảnh) hoặc cùng số (đôi / xám chi)
+      // Bàn trống: đã chọn đúng 1 lá, chạm thêm lá khác số (sảnh chứa cả hai) hoặc cùng số (đôi / xám chi)
       if (selectedIds.size !== 1) return false;
       const first = me.hand.find((c) => selectedIds.has(c.id));
       const second = me.hand.find((c) => c.id === cardId);
-      if (!first || !second || Math.abs(first.rank - second.rank) > 1) return false;
+      if (!first || !second) return false;
       // Đôi heo giữ nguyên, không tự kéo thêm con heo thứ ba
       if (first.rank === second.rank && first.rank === 12) return false;
       wanted = [first.id, second.id];
