@@ -916,9 +916,12 @@
       const check = Rules.validatePlay(cards, tableCombo, options);
       if (!check.ok || (!tableCombo && !openTypes.includes(check.combo.type))) continue;
       // Không phí hàng chặt, ít rác, ít lượt, rồi mới tới bộ nhỏ nhất (giữ bài to)
-      const top = Math.max(...cards.map((c) => c.rank * 4 + c.suit));
+      // Riêng sảnh: cùng số thì ưu tiên lá chất lớn hơn (♥ > ♦ > ♣ > ♠) cho nước đánh mạnh hơn
+      const suitSign = check.combo.type === 'straight' ? -1 : 1;
+      const topCard = cards.reduce((a, c) => (c.rank * 4 + c.suit > a.rank * 4 + a.suit ? c : a));
       // Bàn trống: cùng độ rác thì lấy sảnh dài hơn
-      const score = [check.isChop ? 1 : 0, ...arrange(full ^ mask), tableCombo ? 0 : -cards.length, top, cards.reduce((t, c) => t + c.rank * 4 + c.suit, 0)];
+      const score = [check.isChop ? 1 : 0, ...arrange(full ^ mask), tableCombo ? 0 : -cards.length, topCard.rank, cards.reduce((t, c) => t + c.rank, 0),
+        suitSign * topCard.suit, suitSign * cards.reduce((t, c) => t + c.suit, 0)];
       if (!bestScore || less(score, bestScore)) {
         bestScore = score;
         bestMask = mask;

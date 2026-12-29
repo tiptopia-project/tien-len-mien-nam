@@ -4,7 +4,6 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const os = require('os');
 
 const Rules = require('./js/rules.js');
 const AI = require('./js/ai.js');
@@ -1366,16 +1365,6 @@ setInterval(() => {
   }
 }, 10000);
 
-function getLocalLanIp() {
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name]) {
-      if (net.family === 'IPv4' && !net.internal) return net.address;
-    }
-  }
-  return 'localhost';
-}
-
 server.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') {
     console.error(`\n[!] Cổng ${PORT} đang được sử dụng (có thể server đang chạy sẵn ở cửa sổ khác).`);
@@ -1391,16 +1380,4 @@ server.on('error', (err) => {
 server.keepAliveTimeout = 120000;
 server.headersTimeout = 121000;
 
-server.listen(PORT, () => {
-  const lanIp = getLocalLanIp();
-  console.log('');
-  console.log('=======================================================');
-  console.log('  TIẾN LÊN MIỀN NAM — ĐÊM TRĂNG SÔNG NƯỚC MIỀN TÂY');
-  console.log('=======================================================');
-  console.log(`  Mở trên máy này:    http://localhost:${PORT}`);
-  console.log(`  Trang quản trị:     http://localhost:${PORT}/admin`);
-  console.log(`  Mời bạn cùng Wi-Fi: http://${lanIp}:${PORT}`);
-  console.log('  Nhấn Ctrl+C để dừng server.');
-  console.log('=======================================================');
-  console.log('');
-});
+server.listen(PORT);
