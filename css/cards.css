@@ -457,3 +457,20 @@
   font-family: 'Playfair Display', Georgia, serif;
   font-variant-numeric: lining-nums;
 }
+
+/* Bộ bài nền đen: lá 3–10 chuồn/bích màu trắng, cơ/rô màu cam sẫm */
+.playing-card.dark-bg {
+  background: #000;
+}
+
+.playing-card.dark-bg.suit-black,
+.playing-card.dark-bg.suit-black .card-corner {
+  color: #fff;
+  text-shadow: none;
+}
+
+.playing-card.dark-bg.suit-red,
+.playing-card.dark-bg.suit-red .card-corner {
+  color: #e8670c;
+  text-shadow: none;
+}

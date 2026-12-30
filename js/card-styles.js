@@ -81,6 +81,7 @@
           isBuiltin: false,
           enabled: true,
           numberStyle: deck.numberStyle,
+          darkBg: deck.darkBg === true,
           cards: deck.cards || {}
         });
       }
@@ -282,6 +283,8 @@
       isRed ? 'suit-red' : 'suit-black',
       `suit-${card.suitKey}`,
       card.rank === 12 && !style.isBuiltin ? 'is-heo' : '',
+      // Bộ nền đen: chỉ đổi màu các lá 3–10 (rank 0–7)
+      style.darkBg && card.rank <= 7 ? 'dark-bg' : '',
       opts.selected ? 'selected' : '',
       opts.hinted ? 'hinted' : '',
       opts.disabled ? 'disabled' : ''

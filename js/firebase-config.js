@@ -94,6 +94,7 @@
           subtitle: String(d.subtitle || 'Bộ bài minh họa').slice(0, 80),
           badge: String(d.badge || 'Minh họa').slice(0, 18),
           enabled: d.enabled !== false,
+          darkBg: d.darkBg === true,
           themeClass: ['card-style-custom', 'card-style-classic', 'card-style-moonlit'].includes(d.themeClass)
             ? d.themeClass
             : 'card-style-custom',

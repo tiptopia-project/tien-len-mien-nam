@@ -1602,7 +1602,7 @@ code {
 /* Cùng kiểu với nút Rời bàn, khác màu viền */
 #btnPass, #btnPlay { justify-content: center; min-width: 104px; padding: 10px 20px; font-size: 13.5px; border-width: 1.5px; }
 #btnPass { border-color: #ff5a5f; }
-#btnPlay { border-color: #3b9bff; }
+#btnPlay { border-color: #35b86b; }
 #btnPass:disabled, #btnPlay:disabled { opacity: 0.42; cursor: not-allowed; }
 
 /* Bài trên tay: to hơn nhờ gộp nút và điểm vào một hàng */

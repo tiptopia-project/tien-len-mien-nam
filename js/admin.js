@@ -365,6 +365,7 @@
     $('deckSubtitleInput').value = deck.subtitle || '';
     $('deckNumberStyleSelect').value = deck.numberStyle || 'classic';
     $('deckEnabledCheck').checked = deck.enabled !== false;
+    $('deckDarkBgCheck').checked = deck.darkBg === true;
     $('btnSetDeckDefault').textContent =
       getDefaultDeckId() === deck.id ? '★ Đang là mặc định' : '★ Đặt mặc định';
 
@@ -680,6 +681,12 @@
       markDirty(true);
       renderCardSlots(d);
       renderCustomDecksList();
+    });
+    $('deckDarkBgCheck').addEventListener('change', (e) => {
+      const d = getActiveDeck();
+      if (!d) return;
+      d.darkBg = e.target.checked;
+      markDirty(true);
     });
     $('deckEnabledCheck').addEventListener('change', (e) => {
       const d = getActiveDeck();
