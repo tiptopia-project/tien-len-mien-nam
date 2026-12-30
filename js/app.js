@@ -313,6 +313,10 @@
   }
 
   let lastTripleKey = '';
+  let lastPairAceKey = '';
+  let lastLongKey = '';
+  let lastBombKey = '';
+  const isBombCombo = (combo) => !!combo && ['three_pair_seq', 'four_kind', 'four_pair_seq'].includes(combo.type);
 
   function handleLastEventSound() {
     const g = roomState && roomState.game;
@@ -343,15 +347,43 @@
       }
     }
 
+    if (played && played.type === 'pair' && played.top.rank === 11) {
+      const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
+      if (key !== lastPairAceKey) {
+        lastPairAceKey = key;
+        if (!plainDeck && !g.lastEvent.unstoppable) Audio.sfxPairAce();
+      }
+    }
+
+    // 3 đôi thông / tứ quý / 4 đôi thông: chỉ có set2 + sanh6, các tiếng khác của nước này tắt hết
+    let bombNow = false;
+    if (isBombCombo(played)) {
+      const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
+      if (key !== lastBombKey) {
+        lastBombKey = key;
+        bombNow = true;
+        Audio.sfxBomb();
+      }
+    }
+
+    // Combo từ 6 lá trở lên, dùng cho mọi bộ bài; "Không thể cản" thì nhường cho âm thanh riêng
+    if (played && played.length >= 6 && !isBombCombo(played)) {
+      const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
+      if (key !== lastLongKey) {
+        lastLongKey = key;
+        if (!g.lastEvent.unstoppable) Audio.sfxLongCombo();
+      }
+    }
+
     switch (g.lastEvent.kind) {
       case 'play':
-        if (plainDeck || !played || played.type !== 'triple') Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
+        if (!bombNow && (plainDeck || !played || played.type !== 'triple')) Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
         if (g.cutInSeat !== null && g.cutInSeat !== undefined) {
           showDramaticBanner('CẮT VÒNG!', g.lastEvent.text, '#8be9ff');
         }
         break;
       case 'chop':
-        Audio.sfxChop();
+        if (!bombNow) Audio.sfxChop();
         showDramaticBanner('CHẶT ĐẸP!', g.lastEvent.text, '#ffd177');
         break;
       case 'instant_win':
@@ -362,6 +394,7 @@
         Audio.sfxPass();
         break;
       case 'round_end': {
+        if (bombNow) break;
         const myIdx = getViewerSeatIndex();
         if (g.results && g.results[0] && g.results[0].seatIndex === myIdx) Audio.sfxWin();
         else Audio.sfxLose();
@@ -371,7 +404,11 @@
         break;
     }
 
-    if (g.lastEvent.unstoppable) showUnstoppable(g.lastEvent);
+    if (g.lastEvent.unstoppable) {
+      // Đánh hết bài (về Nhất / Nhì / Ba) bằng "Không thể cản": chỉ phát tiếng về hạng
+      const unstoppableSeat = g.tableCombo ? g.tableOwner : g.shownOwner;
+      showUnstoppable(g.lastEvent, bombNow || g.finishedOrder.includes(unstoppableSeat));
+    }
     if (g.lastEvent.ngop) showNgop(g.lastEvent);
   }
 
@@ -382,9 +419,9 @@
   }
 
   // Nếu vừa chặt vừa không thể cản thì chiếu lần lượt hai hiệu ứng
-  function showUnstoppable(ev) {
+  function showUnstoppable(ev, silent) {
     const show = () => {
-      Audio.sfxUnstoppable();
+      if (!silent) Audio.sfxUnstoppable();
       showDramaticBanner('KHÔNG THỂ CẢN!', '', '#ff8a6b');
     };
     if (ev.kind === 'chop') showUnstoppable._timer = setTimeout(show, 1900);
@@ -695,7 +732,8 @@
     el.className = 'hopeless-text';
     el.innerHTML = '<span>Lực bất tòng tâm</span>';
     document.body.appendChild(el);
-    Audio.sfxHopeless();
+    const game = roomState && roomState.game;
+    if (!game || !isBombCombo(game.tableCombo || game.shownCombo)) Audio.sfxHopeless();
     setTimeout(() => el.remove(), 1600);
   }
 

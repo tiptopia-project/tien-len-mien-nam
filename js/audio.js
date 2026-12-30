@@ -65,11 +65,11 @@
     src.start(ac.currentTime + (delay || 0)); // delay tính bằng giây
   }
 
-  // Âm thanh từ file: default / saomadoduoc / nhaydi = combo hình, set1 = 1 heo, set2 = từ 2 heo và chặt heo, chientruong = không thể cản, rank1 / rank2 / rank3 = về nhất / nhì / ba
+  // Âm thanh từ file: default / saomadoduoc = combo hình, giangho = đôi A và 3 lá A, sanh6 = combo từ 6 lá, set1 = 1 heo, set2 = từ 2 heo và chặt heo, khongthecan = không thể cản, rank1 / rank2 / rank3new = về nhất / nhì / ba
   const CLIPS = {};
   const playing = {};
   const startedAt = {};
-  ['default', 'saomadoduoc', 'nhaydi-ngan', 'set1', 'set2', 'chientruong', 'rank1', 'rank2', 'rank3', 'kiem', 'gietngop', 'xamco', 'help'].forEach((name) => {
+  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecan', 'rank1', 'rank2', 'rank3new', 'kiem', 'xamconew', 'xamco', 'help'].forEach((name) => {
     if (typeof fetch !== 'function') return;
     // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
     const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
@@ -77,18 +77,38 @@
     CLIPS[name] = { data, buffer: null };
   });
 
-  // Xám cô lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản"
-  const KEEP_WITH_TRIPLE = ['xamco', 'chientruong', 'gietngop', 'rank3', 'help'];
-  let tripleAt = 0;
-  let tripleClip = '';
-  const cutByTriple = (name, at) => name !== tripleClip && !KEEP_WITH_TRIPLE.includes(name) && Math.abs(at - tripleAt) < 700;
+  // Xám cô, đôi A, combo từ 6 lá lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản"
+  const KEEP_WITH_LEAD = ['xamco', 'khongthecan', 'xamconew', 'rank3new', 'help'];
+  let leadAt = 0;
+  let leadClip = '';
+  let leadKeepsRank = false;
+  let leadPartner = '';
+  let leadOnly = false; // true: tắt cả những tiếng thường được giữ lại
+  const isKept = (name) =>
+    name === leadClip ||
+    name === leadPartner ||
+    (!leadOnly && (KEEP_WITH_LEAD.includes(name) || (leadKeepsRank && name.startsWith('rank'))));
+  const cutByLead = (name, at) => !isKept(name) && Math.abs(at - leadAt) < 700;
+
+  // partner: tiếng được phát cùng lúc, không bị tiếng chính lấn át
+  function playLead(name, keepsRank, partner, only) {
+    leadAt = Date.now();
+    leadClip = name;
+    leadKeepsRank = keepsRank;
+    leadPartner = partner || '';
+    leadOnly = Boolean(only);
+    Object.keys(playing).forEach((key) => {
+      if (!isKept(key)) playing[key].stop();
+    });
+    playClip(name);
+  }
 
   function playClip(name) {
     const clip = CLIPS[name];
     if (muted || !clip) return;
     const ac = ensureContext();
     if (!ac) return;
-    if (name === 'chientruong') {
+    if (name === 'khongthecan') {
       Object.keys(playing).forEach((key) => {
         if (!key.startsWith('rank')) playing[key].stop();
       });
@@ -97,13 +117,13 @@
     const now = Date.now();
     if (now - (startedAt[name] || 0) < 600) return;
     startedAt[name] = now;
-    if (cutByTriple(name, now)) return;
+    if (cutByLead(name, now)) return;
     if (!clip.buffer) {
       clip.buffer = clip.data.then((d) => new Promise((ok, fail) => ac.decodeAudioData(d, ok, fail)));
     }
     clip.buffer
       .then((buffer) => {
-        if (cutByTriple(name, now)) return;
+        if (cutByLead(name, now)) return;
         // rank1 chỉ bị tắt khi rank2 phát; rank2 thì không âm nào tắt được
         if (name === 'rank2' && playing.rank1) playing.rank1.stop();
         else if (!name.startsWith('rank') && playing[name]) playing[name].stop();
@@ -116,12 +136,11 @@
       .catch(() => {});
   }
 
-  // Combo hình không có heo: sảnh tới A, đôi / 3 lá A, còn lại
+  // Combo hình không có heo: sảnh tới A, còn lại (đôi / 3 lá A đã có tiếng riêng)
   function sfxPicture(cards, comboType) {
     const hasAce = cards.some((c) => c.rank === 11);
     if (comboType === 'straight' && hasAce) playClip('saomadoduoc');
-    else if ((comboType === 'pair' || comboType === 'triple') && hasAce) playClip('nhaydi-ngan');
-    else playClip('default');
+    else if (!hasAce || comboType === 'straight') playClip('default');
   }
 
   function sfxTwo(count) {
@@ -133,15 +152,19 @@
     playClip('kiem');
   }
 
-  // Đánh 3 lá giống nhau: 3 lá A dùng saomadoduoc, 3 lá 2 dùng xamco, các xám cô còn lại dùng gietngop
+  // Đánh 3 lá giống nhau: 3 lá A dùng giangho, 3 lá 2 dùng xamco, các xám cô còn lại dùng xamconew
   function sfxTriple(rank) {
-    tripleAt = Date.now();
     // A = 11, 2 = 12
-    tripleClip = rank === 12 ? 'xamco' : rank === 11 ? 'saomadoduoc' : 'gietngop';
-    Object.keys(playing).forEach((key) => {
-      if (key !== tripleClip && !KEEP_WITH_TRIPLE.includes(key)) playing[key].stop();
-    });
-    playClip(tripleClip);
+    playLead(rank === 12 ? 'xamco' : rank === 11 ? 'giangho' : 'xamconew', false);
+  }
+
+  function sfxPairAce() {
+    playLead('giangho', true);
+  }
+
+  // Combo từ 6 lá trở lên
+  function sfxLongCombo() {
+    playLead('sanh6', true);
   }
 
   // "Lực bất tòng tâm": chỉ máy của người bị bỏ lượt phát
@@ -150,7 +173,7 @@
   }
 
   function sfxRank(rank) {
-    playClip(`rank${rank}`);
+    playClip(rank === 3 ? 'rank3new' : `rank${rank}`);
   }
 
   function sfxSelect() {
@@ -190,8 +213,14 @@
     playClip('set2');
   }
 
+  // 3 đôi thông / tứ quý / 4 đôi thông: chỉ phát set2 và sanh6 cùng lúc, tắt mọi tiếng khác
+  function sfxBomb() {
+    playLead('sanh6', false, 'set2', true);
+    playClip('set2');
+  }
+
   function sfxUnstoppable() {
-    playClip('chientruong');
+    playClip('khongthecan');
   }
 
   function sfxWin() {
@@ -242,11 +271,14 @@
     sfxDeal,
     sfxPass,
     sfxChop,
+    sfxBomb,
     sfxUnstoppable,
     sfxPicture,
     sfxRank,
     sfxAce,
     sfxTriple,
+    sfxPairAce,
+    sfxLongCombo,
     sfxHopeless,
     sfxTwo,
     sfxWin,

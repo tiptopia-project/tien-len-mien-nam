@@ -562,7 +562,11 @@
   function trackChop(g, seatIndex, isChop) {
     if (!g.tableCombo || g.tableOwner === null) return 0;
     g.chopAccumUnits += chopPenaltyUnits(g.tableCombo);
-    if (g.tableOwner !== seatIndex && (isChop || g.chopPayer !== null)) {
+    // Người về Nhất bằng heo / đôi heo bị chặt thì không bị trừ điểm
+    const { type, top } = g.tableCombo;
+    const isWinnerTwo =
+      (type === 'single' || type === 'pair') && top.rank === 12 && g.finishedOrder[0] === g.tableOwner;
+    if (!isWinnerTwo && g.tableOwner !== seatIndex && (isChop || g.chopPayer !== null)) {
       g.chopPayer = g.tableOwner;
       g.lastChopper = seatIndex;
       if (isChop) g.chopChainCount += 1;
