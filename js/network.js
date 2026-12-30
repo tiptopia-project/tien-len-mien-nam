@@ -675,7 +675,13 @@
       seat.cutInDeclined = Rules.comboKey(g.tableCombo);
       seat.lastActionText = 'Bỏ lượt';
       g.lastEvent = { kind: 'pass', seatIndex, text: `${seat.name} bỏ lượt`, ts: Date.now() };
+      const beaten = { combo: g.tableCombo, owner: g.tableOwner };
       localAdvance(room, seatIndex);
+      // Vòng vừa reset: vẫn giữ bài lớn nhất trên bàn (máy cầm cái cũng chờ thêm một nhịp)
+      if (!g.tableCombo) {
+        g.shownCombo = beaten.combo;
+        g.shownOwner = beaten.owner;
+      }
       emitLocalState();
       if (room.phase === 'playing') localScheduleBot(room);
     }

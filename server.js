@@ -910,7 +910,13 @@ function applyPass(room, seatIndex) {
     ts: Date.now()
   };
 
+  const beaten = { combo: g.tableCombo, owner: g.tableOwner };
   advanceTurn(room, seatIndex);
+  // Vòng vừa reset: vẫn giữ bài lớn nhất trên bàn (máy cầm cái cũng chờ thêm một nhịp)
+  if (!g.tableCombo) {
+    g.shownCombo = beaten.combo;
+    g.shownOwner = beaten.owner;
+  }
   broadcastRoom(room);
   if (room.phase === 'playing') scheduleBotIfNeeded(room);
   return { ok: true };

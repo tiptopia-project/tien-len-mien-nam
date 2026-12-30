@@ -716,13 +716,14 @@
     hopelessKey = key;
     if (!key) return;
 
-    // Bỏ lượt ngay; setTimeout 0 để lần vẽ bàn hiện tại chạy xong đã
+    // Chờ một nhịp (và chờ hiệu ứng chạy xong) để kịp thấy bài vừa bắt, rồi mới tự bỏ lượt
+    const wait = Math.max(1500, window.TLMN.Rules.effectDuration(roomState.game.tableCombo));
     setTimeout(() => {
       if (hopelessTurnKey() !== key) return;
       selectedIds.clear();
       net.passTurn();
       showHopelessText();
-    }, 0);
+    }, wait);
   }
 
   // Hiệu ứng chạy sau khi đã bỏ lượt, tự biến mất
