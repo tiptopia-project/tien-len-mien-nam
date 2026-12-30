@@ -547,7 +547,7 @@
     if (!hand.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const myIdx = getViewerSeatIndex();
-    const spots = ['handContainer', 'seatRight', 'seatTop', 'seatLeft'];
+    const spots = ['handContainer', 'seatLeft', 'seatTop', 'seatRight'];
     const targets = [];
     for (let step = 0; step < 4; step++) {
       if (!state.seats[(myIdx + step) % 4]) continue;
@@ -632,11 +632,11 @@
       Audio.sfxYourTurn();
     }
 
-    // Relative mapping: bottom = myIdx, right = (myIdx+1)%4, top = (myIdx+2)%4, left = (myIdx+3)%4
+    // Vòng đánh thuận chiều kim đồng hồ: bottom = myIdx, left = (myIdx+1)%4, top = (myIdx+2)%4, right = (myIdx+3)%4
     const oppMap = [
-      { id: 'seatRight', seatIdx: (myIdx + 1) % 4 },
+      { id: 'seatLeft', seatIdx: (myIdx + 1) % 4 },
       { id: 'seatTop', seatIdx: (myIdx + 2) % 4 },
-      { id: 'seatLeft', seatIdx: (myIdx + 3) % 4 }
+      { id: 'seatRight', seatIdx: (myIdx + 3) % 4 }
     ];
 
     for (const item of oppMap) {
@@ -668,7 +668,7 @@
         : '';
 
     // Lá bài bay vào từ phía người đánh
-    const [fromX, fromY] = [[0, 90], [140, 0], [0, -90], [-140, 0]][(shownOwner - myIdx + 4) % 4] || [0, -28];
+    const [fromX, fromY] = [[0, 90], [-140, 0], [0, -90], [140, 0]][(shownOwner - myIdx + 4) % 4] || [0, -28];
     comboWrap.style.setProperty('--from-x', `${fromX}px`);
     comboWrap.style.setProperty('--from-y', `${fromY}px`);
 
