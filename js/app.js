@@ -670,7 +670,8 @@
   }
 
   // entrance: 'smash' = 2 vừa bắt bài, 'storm' = sảnh A vừa đè sảnh
-  function showTableCards(shown, styleId, entrance) {
+  // lead: nước này được đánh khi đang cầm cái
+  function showTableCards(shown, styleId, entrance, lead) {
     const comboWrap = $('tableComboCards');
     comboWrap.innerHTML = '';
     if (!shown || !shown.cards || !shown.cards.length) return;
@@ -684,6 +685,12 @@
     });
     fitTableCards();
     if (isPlainDeck(styleId)) return;
+    Audio.endIntro();
+    const aceLead =
+      lead &&
+      ((shown.type === 'straight' && cards.some((c) => c.rank === 11)) ||
+        (shown.type === 'triple' && cards.every((c) => c.rank === 11)));
+    if (aceLead) Audio.sfxAceIntro();
     const Effects = window.TLMN.Effects;
     const elements = Array.from(comboWrap.children);
     const g = roomState && roomState.game;
@@ -699,8 +706,8 @@
       return;
     }
     // Quân 2 (lẻ, đôi, 3 lá) luôn rơi từ trên xuống
-    if (cards.every((c) => c.rank === 12)) Effects.dropIn(elements, entrance !== 'smash');
-    Effects.play(cards, elements, styleId, shown.type, unstoppable, entrance === 'smash');
+    if (cards.every((c) => c.rank === 12)) Effects.dropIn(elements, false); // lá rơi xuống, không kèm vệt sét
+    Effects.play(cards, elements, styleId, shown.type, unstoppable, entrance === 'smash', lead);
   }
 
   function renderTable(prevTurn) {
@@ -776,7 +783,7 @@
         if (effect === 'storm') gatherKey = tableKey;
         catchTimer = setTimeout(() => showTableCards(shown, styleId, effect), delay);
       } else {
-        showTableCards(shown, styleId);
+        showTableCards(shown, styleId, undefined, !redraw && !beaten);
       }
     }
 

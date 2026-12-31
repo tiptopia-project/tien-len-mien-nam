@@ -85,7 +85,12 @@
   let leadPartner = '';
   let leadOnly = false; // true: tắt cả những tiếng thường được giữ lại
   // Tiếng tự bỏ lượt phát ngay sau nước đánh nên không âm nào được lấn át
+  // Cầm cái đánh sảnh A / 3 lá A: set2 vang trước, các tiếng khác xếp hàng chờ
+  const INTRO_MS = 3700; // dài bằng set2.mp3, muốn tiếng sau vào sớm hơn thì giảm số này
+  let introUntil = 0;
+  const inIntro = (name) => name === 'set2' && Date.now() < introUntil;
   const isKept = (name) =>
+    inIntro(name) ||
     name === 'lucbattongtam' ||
     name === leadClip ||
     name === leadPartner ||
@@ -112,7 +117,7 @@
     if (!ac) return;
     if (name === 'khongthecanv2') {
       Object.keys(playing).forEach((key) => {
-        if (!key.startsWith('rank')) playing[key].stop();
+        if (!key.startsWith('rank') && !inIntro(key)) playing[key].stop();
       });
     }
     // Cùng một nước đánh có thể gọi 2 lần (chặt + hiệu ứng lá bài): chỉ phát 1 lần
@@ -132,10 +137,22 @@
         const source = ac.createBufferSource();
         source.buffer = buffer;
         source.connect(ac.destination);
-        source.start();
+        // Đang chờ set2 thì hẹn giờ phát; stop() trước giờ hẹn vẫn hủy được
+        const wait = name === 'set2' || name === 'lucbattongtam' ? 0 : Math.max(0, introUntil - Date.now());
+        source.start(ac.currentTime + wait / 1000);
         playing[name] = source;
       })
       .catch(() => {});
+  }
+
+  function sfxAceIntro() {
+    playClip('set2');
+    introUntil = Date.now() + INTRO_MS;
+  }
+
+  // Có nước mới lên bàn thì tiếng của nước đó không phải chờ nữa
+  function endIntro() {
+    introUntil = 0;
   }
 
   // Combo hình không có heo: sảnh tới A, còn lại (đôi / 3 lá A đã có tiếng riêng)
@@ -306,6 +323,8 @@
     sfxLongCombo,
     sfxHopeless,
     sfxTwo,
+    sfxAceIntro,
+    endIntro,
     sfxStrike,
     sfxSlash,
     sfxSanhA,
