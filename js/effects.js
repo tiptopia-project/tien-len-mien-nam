@@ -115,14 +115,9 @@
     }, 110);
   }
 
-  // 3 lá A, sảnh A trên bàn: tích điện giống hàng chặt, khác màu
-  function chargeAces(cards, color) {
-    cards.forEach((el) => {
-      if (!el.isConnected) return;
-      el.classList.add('is-ace-charged');
-      el.style.setProperty('--charge', color);
-      setCharged(el, true);
-    });
+  // 3 lá A, sảnh A trên bàn: tia sét chạy quanh viền như quân 2, màu theo quân A
+  function electrifyAces(cards, color) {
+    cards.forEach((el) => electrify(el, color));
   }
 
   // Sảnh A theo chất của quân A. Bộ khác trả về null
@@ -675,12 +670,12 @@
 
   const GATHER_MS = 1000;
 
-  // Sảnh A / 3 lá A đè: các lá bay từ nhiều phía về hội tụ, nằm yên rồi mới tích điện như hàng chặt
+  // Sảnh A / 3 lá A đè: các lá bay từ nhiều phía về hội tụ, nằm yên rồi mới có tia sét chạy viền
   // suitKey: chất của quân A (3 lá A truyền 'hearts')
   function slamGroup(cards, suitKey = 'hearts') {
-    // Chờ bài tụ xong mới tích điện để lúc bay không bị giật
+    // Chờ bài tụ xong mới gắn tia sét để lúc bay không bị giật
     gather(cards);
-    setTimeout(() => chargeAces(cards, BOLT_COLORS[suitKey][0]), GATHER_MS);
+    setTimeout(() => electrifyAces(cards, BOLT_COLORS[suitKey][0]), GATHER_MS);
   }
 
   // Sảnh A xuất hiện: mỗi lá bay vào từ một hướng rồi tụ lại đúng chỗ
@@ -759,8 +754,8 @@
       }
     }
 
-    // Chờ bài phóng to thu về xong mới tích điện
-    if (aces) setTimeout(() => chargeAces(elements, aces), pictured.length ? 1220 : 300);
+    // Chờ bài phóng to thu về xong mới gắn tia sét
+    if (aces) setTimeout(() => electrifyAces(elements, aces), pictured.length ? 1220 : 300);
 
     if (isBomb) {
       elements.forEach((el) => electrify(el, BOLT_COLORS.hearts[0]));
