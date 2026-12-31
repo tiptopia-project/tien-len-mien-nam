@@ -1869,26 +1869,33 @@ code {
   100% { stroke-dashoffset: 0; opacity: 0; }
 }
 
-/* Sảnh A: sét đánh nhiều phía, bài vỡ theo đường sét */
-.fx-storm {
+/* Sảnh A / 3 lá A đè: tia điện quanh bài, rồi sét xoẹt ngang cắt đôi */
+.fx-arcs,
+.fx-cleave {
   position: absolute;
   inset: 0;
-  z-index: 10;
   width: 100%;
   height: 100%;
 }
-.fx-storm polyline {
+.fx-arcs { z-index: 9; }
+.fx-cleave { z-index: 10; }
+.fx-arcs polyline,
+.fx-cleave polyline {
   fill: none;
   stroke: #f2f8ff;
-  stroke-width: 3;
   stroke-linejoin: round;
+}
+.fx-arcs polyline { stroke-width: 1.4; }
+.fx-arcs polyline.halo { stroke: rgba(77, 141, 255, 0.55); stroke-width: 5; }
+.fx-cleave polyline {
+  stroke-width: 4;
   stroke-dasharray: 100 100;
   stroke-dashoffset: 100;
-  animation: fxBoltIn 0.14s ease-in forwards, fxBoltOut 2.2s linear forwards;
+  animation: fxBoltIn 0.15s ease-in forwards, fxBoltOut 0.9s linear forwards;
 }
-.fx-storm polyline.halo { stroke: rgba(77, 141, 255, 0.22); stroke-width: 18; }
-.fx-storm polyline.glow { stroke: rgba(139, 233, 255, 0.5); stroke-width: 8; }
-/* Chớp sáng lúc nổ: chỉ đổi opacity nên GPU tự xử lý */
+.fx-cleave polyline.halo { stroke: rgba(77, 141, 255, 0.3); stroke-width: 22; }
+.fx-cleave polyline.glow { stroke: rgba(139, 233, 255, 0.6); stroke-width: 10; }
+/* Chớp sáng lúc sét cắt: chỉ đổi opacity nên GPU tự xử lý */
 .fx-burst {
   position: fixed;
   inset: 0;
@@ -1912,29 +1919,7 @@ code {
   50% { opacity: 1; }
   100% { opacity: 0; }
 }
-.fx-storm-piece {
-  position: absolute;
-}
-.fx-chip {
-  position: absolute;
-  background: #f5f1e8;
-  clip-path: polygon(0 0, 100% 25%, 35% 100%);
-}
-.fx-ring {
-  position: absolute;
-  width: 80px;
-  height: 80px;
-  margin: -40px 0 0 -40px;
-  border: 5px solid #cfeaff;
-  border-radius: 50%;
-  box-shadow: 0 0 24px #4d8dff, inset 0 0 24px #4d8dff;
-  animation: fxRing 0.55s ease-out forwards;
-}
-@keyframes fxRing {
-  to { transform: scale(9); opacity: 0; }
-}
-
-/* Quầng sáng nạp điện trên điện thoại */
+/* Quầng sáng nạp điện */
 .fx-halo {
   position: absolute;
   inset: 0;
@@ -1947,5 +1932,4 @@ code {
   .fx-electric,
   .playing-card > svg.fx-charge,
   .playing-card.is-bomb > svg.fx-charge { filter: none; }
-  .fx-storm polyline.halo { display: none; }
 }
