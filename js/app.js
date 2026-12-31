@@ -839,7 +839,18 @@
     let w = cardW;
     // Nhóm toàn J, Q, K, A, 2: xếp tách ra nếu đủ chỗ để thấy trọn khung điện
     const allHigh = cards.every((el) => /^(j|q|k|a|2)_/i.test(el.dataset.cardId));
-    let step = Math.min(w * (allHigh ? 1.08 : 0.66), (avail - w) / (cards.length - 1));
+    // Điện thoại: đôi xếp cạnh nhau, không chồng lên nhau
+    const pairApart = cards.length === 2 && window.matchMedia('(max-width: 760px), (max-height: 500px)').matches;
+    let step = Math.min(w * (allHigh || pairApart ? 1.08 : 0.66), (avail - w) / (cards.length - 1));
+    // Bàn hẹp quá thì thu nhỏ cả đôi cho vừa
+    if (pairApart && step < w * 1.08) {
+      w = avail / 2.08;
+      step = w * 1.08;
+      for (const el of cards) {
+        el.style.setProperty('--cw', `${w}px`);
+        el.style.setProperty('--ch', `${w * 1.44}px`);
+      }
+    }
     // Màn hình hẹp: thu nhỏ lá bài để vẫn đọc được số
     if (step < w * 0.3) {
       w = avail / (1 + 0.3 * (cards.length - 1));

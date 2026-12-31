@@ -330,10 +330,13 @@
   const CRACK_AT = 750;
   const HOLD = 350;
   const FALL = 1.7; // giây bay sau khi nổ
+  // Điện thoại: bỏ lọc sáng từng mảnh và giảm vụn giấy cho đỡ giật
+  const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
 
   // Mảnh rung tại chỗ, rồi văng theo hướng angle, bị hất lên, lật nhiều chiều và rơi theo trọng lực
   function explode(el, angle, speed) {
     const total = HOLD + FALL * 1000;
+    const lite = isTouch();
     const vx = Math.cos(angle) * speed;
     const vy = Math.sin(angle) * speed - 260;
     const [ax, ay, az] = [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5];
@@ -341,7 +344,7 @@
     const frame = (x, y, deg, offset, opacity, light) => ({
       offset,
       opacity,
-      filter: `brightness(${light})`,
+      ...(lite ? {} : { filter: `brightness(${light})` }),
       transform: `perspective(700px) translate(${x}px, ${y}px) rotate3d(${ax}, ${ay}, ${az}, ${deg}deg)`
     });
     const jx = Math.cos(angle);
@@ -396,7 +399,10 @@
       .map(({ points }, i) => {
         const delay = ((i * 3) % COUNT) * 0.07;
         const line = points.slice().reverse().map((p) => p.join(',')).join(' ');
-        return `<polyline points="${line}" pathLength="100" style="animation-delay:${delay}s, ${delay}s" />`;
+        // Quầng sáng vẽ bằng nét chồng lên nhau, không dùng drop-shadow (rất nặng trên điện thoại)
+        return ['halo', 'glow', 'core']
+          .map((part) => `<polyline class="${part}" points="${line}" pathLength="100" style="animation-delay:${delay}s, ${delay}s" />`)
+          .join('');
       })
       .join('')}</svg>`;
     document.body.appendChild(layer);
@@ -428,23 +434,27 @@
           if (box.l >= box.r || box.t >= box.b) return; // mảnh nằm ngoài bộ bài
           const piece = document.createElement('div');
           piece.className = 'fx-storm-piece';
-          piece.style.clipPath = `polygon(${outline.map((p) => `${p[0]}px ${p[1]}px`).join(', ')})`;
+          // Mảnh chỉ to bằng vùng của nó (không phủ cả màn hình) để đỡ tốn bộ nhớ đồ họa
+          piece.style.cssText = `left:${box.l}px;top:${box.t}px;width:${box.r - box.l}px;height:${box.b - box.t}px`;
+          piece.style.clipPath = `polygon(${outline.map((p) => `${p[0] - box.l}px ${p[1] - box.t}px`).join(', ')})`;
           targets.forEach((el, n) => {
             const r = rects[n];
             if (r.right > box.l && r.left < box.r && r.bottom > box.t && r.top < box.b) {
-              piece.appendChild(clonePiece(el, '0 0, 100% 0, 100% 100%, 0 100%'));
+              const copy = clonePiece(el, '0 0, 100% 0, 100% 100%, 0 100%');
+              copy.style.left = `${parseFloat(copy.style.left) - box.l}px`;
+              copy.style.top = `${parseFloat(copy.style.top) - box.t}px`;
+              piece.appendChild(copy);
             }
           });
           const x = (box.l + box.r) / 2;
           const y = (box.t + box.b) / 2;
-          piece.style.transformOrigin = `${x}px ${y}px`;
           layer.insertBefore(piece, layer.firstChild);
           explode(piece, Math.atan2(y - cy, x - cx), 180 + Math.random() * 320);
         });
       });
 
       // Vụn giấy bắn ra theo cú nổ
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0, n = isTouch() ? 24 : 60; i < n; i++) {
         const chip = document.createElement('i');
         chip.className = 'fx-chip';
         const x = left + Math.random() * (right - left);
@@ -458,8 +468,7 @@
 
     const burst = setTimeout(() => {
       const flash = document.createElement('div');
-      flash.className = 'fx-thunder';
-      flash.style.setProperty('--flash', '190, 220, 255');
+      flash.className = 'fx-burst';
       const ring = document.createElement('span');
       ring.className = 'fx-ring';
       ring.style.left = `${cx}px`;
