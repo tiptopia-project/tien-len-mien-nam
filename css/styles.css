@@ -1520,6 +1520,7 @@ code {
   inset: 0;
   z-index: 60;
   pointer-events: none;
+  background: rgba(var(--flash), 0.45);
   animation: fxFlash 0.9s ease-out forwards;
 }
 .fx-thunder svg { width: 100%; height: 100%; }
@@ -1528,13 +1529,13 @@ code {
   stroke: #f2f8ff;
   stroke-width: 3;
   vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 0 8px var(--bolt)) drop-shadow(0 0 18px var(--bolt));
 }
+.fx-thunder polyline.halo { stroke: var(--bolt); stroke-width: 14; opacity: 0.4; stroke-linejoin: round; }
 @keyframes fxFlash {
-  0%, 24% { background: rgba(var(--flash), 0.55); opacity: 1; }
-  12% { background: transparent; opacity: 0.2; }
-  45% { background: rgba(var(--flash), 0.18); opacity: 1; }
-  100% { background: transparent; opacity: 0; }
+  0%, 24% { opacity: 1; }
+  12% { opacity: 0.2; }
+  45% { opacity: 0.6; }
+  100% { opacity: 0; }
 }
 
 /* Dòng điện chạy quanh quân 2 */
@@ -1899,7 +1900,7 @@ code {
 }
 @keyframes fxBoltOut {
   0%, 35% { opacity: 1; }
-  42% { opacity: 0.3; }
+  42% { opacity: 0.8; }
   50% { opacity: 1; }
   100% { opacity: 0; }
 }
@@ -1923,4 +1924,20 @@ code {
 }
 @keyframes fxRing {
   to { transform: scale(9); opacity: 0; }
+}
+
+/* Quầng sáng nạp điện trên điện thoại */
+.fx-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 14px #78b4ff, 0 0 16px #4d8dff;
+}
+/* Điện thoại: bỏ drop-shadow trên các tia điện đang chuyển động */
+@media (pointer: coarse) {
+  .fx-electric,
+  .playing-card > svg.fx-charge,
+  .playing-card.is-bomb > svg.fx-charge { filter: none; }
+  .fx-storm polyline.halo { display: none; }
 }

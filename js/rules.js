@@ -750,7 +750,9 @@
   function catchDelay(tableCombo, combo) {
     if (!tableCombo) return 0;
     if (canBeatCombo(combo, tableCombo).isChop) return CHOP_MS;
-    if (combo.type === 'straight' && tableCombo.type === 'straight' && combo.top.rank === 11) return SANH_A_MS;
+    // Sảnh A đè sảnh, và 3 lá A đè xám cô khác: cùng cảnh sét đánh
+    const aceOver = (type) => combo.type === type && tableCombo.type === type && combo.top.rank === 11;
+    if (aceOver('straight') || aceOver('triple')) return SANH_A_MS;
     return combo.cards.length <= 3 && combo.cards.every(isTwoCard) ? CATCH_MS : 0;
   }
 

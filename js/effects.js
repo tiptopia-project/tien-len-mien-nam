@@ -2,6 +2,10 @@
 (function (root) {
   'use strict';
 
+  // Tia sét gồm quầng màu bên dưới và lõi trắng bên trên
+  const boltLines = (points, color) =>
+    ['halo', 'core'].map((part) => `<polyline class="${part}" points="${points}" style="--bolt:${color}" />`).join('');
+
   // Màu sét theo chất của quân 2: [viền tia, nền chớp]
   const BOLT_COLORS = {
     spades: ['#4d8dff', '190, 220, 255'],
@@ -42,7 +46,7 @@
     };
     crackle();
     // Đổi hình răng cưa liên tục cho giống điện giật, dừng khi lá bài rời bàn
-    const timer = setInterval(() => (svg.isConnected ? crackle() : clearInterval(timer)), 90);
+    const timer = setInterval(() => (svg.isConnected ? crackle() : clearInterval(timer)), isTouch() ? 150 : 90);
   }
 
   // Một ánh kim loại lướt qua cả nhóm, chỉ hiện trên mặt các lá bài
@@ -126,11 +130,18 @@
         svg.innerHTML = arcMarkup(count);
       };
       crackle();
-      const timer = setInterval(crackle, 80);
+      const timer = setInterval(crackle, isTouch() ? 130 : 80);
 
       // Quầng sáng nạp dần, đỉnh điểm lóe lên rồi tắt
       const glow = (inner, outer, alpha) => `inset 0 0 ${inner}px rgba(120, 180, 255, ${alpha}), 0 0 ${outer}px rgba(77, 141, 255, ${alpha})`;
-      el.animate(
+      if (isTouch()) {
+        // Quầng sáng vẽ một lần rồi chỉ đổi opacity
+        const halo = document.createElement('span');
+        halo.className = 'fx-halo';
+        el.appendChild(halo);
+        halo.animate([{ opacity: 0 }, { opacity: 0.6, offset: 0.3 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: ZAP_MS, fill: 'forwards' });
+        setTimeout(() => halo.remove(), ZAP_MS);
+      } else el.animate(
         [
           { boxShadow: glow(0, 0, 0), filter: 'brightness(1)' },
           { boxShadow: glow(8, 6, 0.6), filter: 'brightness(1.1)', offset: 0.3 },
@@ -163,7 +174,7 @@
       const x = edges ? (i ? 72 : 28) : (100 * (i + 0.5)) / count;
       let points = `${x},0`;
       for (let y = 12; y <= 72; y += 12) points += ` ${x + (Math.random() * 16 - 8)},${y}`;
-      bolts += `<polyline points="${points}" style="--bolt:${color}" />`;
+      bolts += boltLines(points, color);
     }
     layer.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${bolts}</svg>`;
     document.body.appendChild(layer);
@@ -185,7 +196,7 @@
         for (let i = 1; i < 8; i++) {
           points += ` ${startX + ((endX - startX) * i) / 8 + Math.random() * 36 - 18},${(endY * i) / 8}`;
         }
-        return `<polyline points="${points} ${endX},${endY}" style="--bolt:#4d8dff" />`;
+        return boltLines(`${points} ${endX},${endY}`, '#4d8dff');
       })
       .join('');
     const layer = document.createElement('div');
@@ -397,7 +408,8 @@
     // Đường sét vẽ từ ngoài vào tâm, lần lượt từng tia (xen kẽ các phía)
     layer.innerHTML = `<svg class="fx-storm" viewBox="0 0 ${w} ${h}">${bolts
       .map(({ points }, i) => {
-        const delay = ((i * 3) % COUNT) * 0.07;
+        // Tia cuối xong ở 0,59s, sớm hơn CRACK_AT để không bị khựng dở dang
+        const delay = ((i * 3) % COUNT) * 0.05;
         const line = points.slice().reverse().map((p) => p.join(',')).join(' ');
         // Quầng sáng vẽ bằng nét chồng lên nhau, không dùng drop-shadow (rất nặng trên điện thoại)
         return ['halo', 'glow', 'core']
@@ -506,17 +518,20 @@
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     cards.forEach((el) => (el.style.animation = 'none')); // bỏ kiểu bay vào từ phía người đánh
     if (withStrike) strike(cards);
+    const lite = isTouch();
+    // Điện thoại: chỉ chuyển động transform, không đổi độ sáng (phải vẽ lại lá bài mỗi khung hình)
+    const light = (v) => (lite ? {} : { filter: `brightness(${v})` });
     cards.forEach((el, i) => {
       const tilt = el.style.getPropertyValue('--tilt') || '0deg';
       const height = el.getBoundingClientRect().bottom + 20;
       el.animate(
         [
-          { transform: `translateY(${-height}px) scale(0.9, 1.5) rotate(0deg)`, filter: 'brightness(2.8)', zIndex: 30, easing: 'cubic-bezier(0.6, 0, 1, 0.6)' },
-          { transform: `translateY(0) scale(1.18, 0.82) rotate(${tilt})`, filter: 'brightness(2.4)', zIndex: 30, offset: 0.5 },
-          { transform: `translateY(-16px) scale(0.96, 1.06) rotate(${tilt})`, filter: 'brightness(1.4)', offset: 0.72 },
-          { transform: `translateY(0) scale(1) rotate(${tilt})`, filter: 'brightness(1)' }
+          { transform: `translateY(${-height}px) scale(${lite ? '1, 1.12' : '0.9, 1.5'}) rotate(0deg)`, ...light(2.8), zIndex: 30, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+          { transform: `translateY(0) scale(${lite ? '1.1, 0.9' : '1.18, 0.82'}) rotate(${tilt})`, ...light(2.4), zIndex: 30, offset: 0.55, easing: 'ease-out' },
+          { transform: `translateY(${lite ? -9 : -16}px) scale(0.98, 1.03) rotate(${tilt})`, ...light(1.4), offset: 0.76, easing: 'ease-in' },
+          { transform: `translateY(0) scale(1, 1) rotate(${tilt})`, ...light(1) }
         ],
-        { duration: 420, delay: i * 90, fill: 'backwards' }
+        { duration: lite ? 520 : 420, delay: i * 90, fill: 'backwards' }
       );
     });
   }
@@ -527,17 +542,19 @@
   function gather(cards) {
     cards.forEach((el) => (el.style.animation = 'none'));
     const far = Math.max(window.innerWidth, window.innerHeight) * 0.7;
+    const lite = isTouch();
+    const light = (v) => (lite ? {} : { filter: `brightness(${v})` });
     cards.forEach((el, i) => {
       // Xen kẽ các phía để hai lá cạnh nhau bay đến từ hai hướng khác nhau
       const angle = (((i * 5) % cards.length) / cards.length) * Math.PI * 2 - Math.PI / 2;
       const tilt = el.style.getPropertyValue('--tilt') || '0deg';
-      const spin = i % 2 ? 540 : -540;
+      const spin = (i % 2 ? 1 : -1) * (lite ? 180 : 540);
       el.animate(
         [
-          { transform: `translate(${Math.cos(angle) * far}px, ${Math.sin(angle) * far}px) rotate(${spin}deg) scale(1.5)`, opacity: 0, filter: 'brightness(2.4)', zIndex: 30 },
+          { transform: `translate(${Math.cos(angle) * far}px, ${Math.sin(angle) * far}px) rotate(${spin}deg) scale(${lite ? 1.2 : 1.5})`, opacity: 0, ...light(2.4), zIndex: 30 },
           { opacity: 1, offset: 0.2, zIndex: 30 },
-          { transform: `translate(0px, 0px) rotate(${tilt}) scale(1.14)`, opacity: 1, filter: 'brightness(1.9)', zIndex: 30, offset: 0.85 },
-          { transform: `translate(0px, 0px) rotate(${tilt}) scale(1)`, opacity: 1, filter: 'brightness(1)' }
+          { transform: `translate(0px, 0px) rotate(${tilt}) scale(${lite ? 1.08 : 1.14})`, opacity: 1, ...light(1.9), zIndex: 30, offset: 0.85 },
+          { transform: `translate(0px, 0px) rotate(${tilt}) scale(1)`, opacity: 1, ...light(1) }
         ],
         { duration: 850, delay: (i * 150) / cards.length, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' }
       );

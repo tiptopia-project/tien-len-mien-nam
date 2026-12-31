@@ -354,7 +354,7 @@
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastTripleKey) {
         lastTripleKey = key;
-        if (!plainDeck && !g.lastEvent.unstoppable) Audio.sfxTriple(played.top.rank);
+        if (!plainDeck && !arriving && !g.lastEvent.unstoppable) Audio.sfxTriple(played.top.rank);
       }
     }
 
@@ -758,7 +758,7 @@
           : 0;
       if (delay) {
         // Chặt: tia sáng chém đứt bài. Sảnh A đè: sét nhiều phía. 2 bắt bài: sét đánh vỡ
-        const effect = Rules.canBeatCombo(shown, beaten).isChop ? 'slash' : shown.type === 'straight' ? 'storm' : 'smash';
+        const effect = Rules.canBeatCombo(shown, beaten).isChop ? 'slash' : shown.type === 'straight' || (shown.type === 'triple' && shown.cards.every((c) => c.rank === 11)) ? 'storm' : 'smash';
         catchUntil = Date.now() + delay;
         cancelSmash = window.TLMN.Effects[effect](oldCards);
         if (effect === 'storm') gatherKey = tableKey;
