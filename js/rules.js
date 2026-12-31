@@ -744,7 +744,7 @@
   const PLAIN_STYLE_IDS = ['classic', 'moonlit'];
 
   // Sảnh A đè sảnh: sét đánh nhiều phía, chờ hết đoạn chính của sanha.mp3
-  const SANH_A_MS = 2400;
+  const SANH_A_MS = 2850; // mảnh vỡ bay xong ở 2,8s (effects.js), bài mới rơi xuống sau đó
 
   // Thời gian phải chờ cảnh phá bài trên bàn: chặt, hoặc dùng 2 / đôi 2 / 3 lá 2 bắt bài; còn lại là 0
   function catchDelay(tableCombo, combo) {

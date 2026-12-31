@@ -495,7 +495,7 @@
         );
       }
     }, CRACK_AT + HOLD);
-    const done = setTimeout(() => layer.remove(), 3350);
+    const done = setTimeout(() => layer.remove(), CRACK_AT + HOLD + FALL * 1000 + 50);
     return () => {
       clearTimeout(split);
       clearTimeout(burst);
@@ -518,7 +518,8 @@
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     cards.forEach((el) => (el.style.animation = 'none')); // bỏ kiểu bay vào từ phía người đánh
     if (withStrike) strike(cards);
-    const lite = isTouch();
+    // Bộ nhiều lá cũng dùng bản nhẹ như điện thoại
+    const lite = isTouch() || cards.length > 3;
     // Điện thoại: chỉ chuyển động transform, không đổi độ sáng (phải vẽ lại lá bài mỗi khung hình)
     const light = (v) => (lite ? {} : { filter: `brightness(${v})` });
     cards.forEach((el, i) => {
@@ -538,18 +539,19 @@
 
   const GATHER_MS = 1000;
 
-  // Sảnh A / 3 lá A đè: cả nhóm giáng xuống cùng lúc kèm sét, chạm bàn thì tích điện như hàng chặt heo
+  // Sảnh A / 3 lá A đè: các lá bay từ nhiều phía về hội tụ, nằm yên rồi mới tích điện như hàng chặt heo
   // suitKey: chất của quân A, dòng điện cùng màu với quân 2 chất đó
   function slamGroup(cards, suitKey = 'hearts') {
-    dropIn(cards, true, 0);
-    setTimeout(() => cards.forEach((el) => electrify(el, BOLT_COLORS[suitKey][0])), 260);
+    // Chờ bài tụ xong mới tích điện để lúc bay không bị giật
+    gather(cards);
+    setTimeout(() => cards.forEach((el) => electrify(el, BOLT_COLORS[suitKey][0])), GATHER_MS);
   }
 
   // Sảnh A xuất hiện: mỗi lá bay vào từ một hướng rồi tụ lại đúng chỗ
   function gather(cards) {
     cards.forEach((el) => (el.style.animation = 'none'));
     const far = Math.max(window.innerWidth, window.innerHeight) * 0.7;
-    const lite = isTouch();
+    const lite = isTouch() || cards.length > 3;
     const light = (v) => (lite ? {} : { filter: `brightness(${v})` });
     cards.forEach((el, i) => {
       // Xen kẽ các phía để hai lá cạnh nhau bay đến từ hai hướng khác nhau
