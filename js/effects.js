@@ -115,6 +115,24 @@
     }, 110);
   }
 
+  // 3 lá A, sảnh A trên bàn: tích điện giống hàng chặt, khác màu
+  function chargeAces(cards, color) {
+    cards.forEach((el) => {
+      if (!el.isConnected) return;
+      el.classList.add('is-ace-charged');
+      el.style.setProperty('--charge', color);
+      setCharged(el, true);
+    });
+  }
+
+  // Sảnh A theo chất của quân A. Bộ khác trả về null
+  function aceColor(cards, comboType) {
+    const ace = cards.find((c) => c.rank === 11);
+    if (!ace) return null;
+    if (comboType === 'straight') return BOLT_COLORS[ace.suitKey][0];
+    return null;
+  }
+
   function zap(cards) {
     cards.forEach((el) => {
       if (!el.isConnected) return;
@@ -539,12 +557,12 @@
 
   const GATHER_MS = 1000;
 
-  // Sảnh A / 3 lá A đè: các lá bay từ nhiều phía về hội tụ, nằm yên rồi mới tích điện như hàng chặt heo
-  // suitKey: chất của quân A, dòng điện cùng màu với quân 2 chất đó
+  // Sảnh A / 3 lá A đè: các lá bay từ nhiều phía về hội tụ, nằm yên rồi mới tích điện như hàng chặt
+  // suitKey: chất của quân A (3 lá A truyền 'hearts')
   function slamGroup(cards, suitKey = 'hearts') {
     // Chờ bài tụ xong mới tích điện để lúc bay không bị giật
     gather(cards);
-    setTimeout(() => cards.forEach((el) => electrify(el, BOLT_COLORS[suitKey][0])), GATHER_MS);
+    setTimeout(() => chargeAces(cards, BOLT_COLORS[suitKey][0]), GATHER_MS);
   }
 
   // Sảnh A xuất hiện: mỗi lá bay vào từ một hướng rồi tụ lại đúng chỗ
@@ -580,10 +598,14 @@
   // silent: nước đánh "Không thể cản", nhường tiếng cho âm thanh riêng của nó
   // caught: vừa bắt bài bằng 2, bộ bài nào cũng có sấm chớp
   function play(cards, elements, styleId, comboType, silent, caught) {
-    const isBomb = BOMB_TYPES.includes(comboType);
+    // 3 lá A lúc cầm cái (đè xám cô đã có cảnh riêng) ra bài giống hàng chặt
+    const tripleAce = comboType === 'triple' && cards.every((c) => c.rank === 11);
+    const isBomb = tripleAce || BOMB_TYPES.includes(comboType);
     const style = root.TLMN.CardStyles.getStyles().find((s) => s.id === styleId);
     if (!style || (style.isBuiltin && !caught)) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const aces = aceColor(cards, comboType);
 
     // Quân có ảnh (trừ quân 2): đánh lẻ thì lên bàn như lá số, còn combo thì hiện to kèm viền rồi nhỏ dần
     const pictured = elements.filter((_, i) => cards[i].rank < 12 && style.cards[cards[i].id]);
@@ -598,7 +620,9 @@
         const last = zoomed[zoomed.length - 1];
         const width = last.offsetLeft + last.offsetWidth - first.offsetLeft;
         const zoom = Math.max(1, Math.min(1.45, (window.innerWidth - 16) / width));
-        const glow = isBomb
+        const glow = aces
+          ? `0 0 0 3px ${aces}, 0 0 22px 8px ${aces}`
+          : isBomb
           ? '0 0 0 3px #ff2a2a, 0 0 22px 8px rgba(255, 42, 42, 0.9)'
           : '0 0 0 3px #35e65a, 0 0 22px 8px rgba(40, 230, 90, 0.9)';
         const none = '0 0 0 0 transparent, 0 0 0 0 transparent';
@@ -617,9 +641,12 @@
       }
     }
 
+    // Chờ bài phóng to thu về xong mới tích điện
+    if (aces) setTimeout(() => chargeAces(elements, aces), pictured.length ? 1220 : 300);
+
     if (isBomb) {
       elements.forEach((el) => electrify(el, BOLT_COLORS.hearts[0]));
-      thunder([{ suit: 3, suitKey: 'hearts' }], silent ? 0 : 2); // hàng dùng tiếng chặt heo
+      thunder([{ suit: 3, suitKey: 'hearts' }], silent ? 0 : 2); // hàng và 3 lá A dùng tiếng chặt heo
       return;
     }
 

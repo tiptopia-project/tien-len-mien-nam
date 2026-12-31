@@ -154,10 +154,11 @@
     playClip('kiem');
   }
 
-  // Đánh 3 lá giống nhau: 3 lá A dùng giangho, 3 lá 2 dùng xamco, các xám cô còn lại dùng xamcov2
+  // Đánh 3 lá giống nhau: 3 lá A dùng set2, 3 lá 2 dùng xamco, các xám cô còn lại dùng xamcov2
   function sfxTriple(rank) {
     // A = 11, 2 = 12
-    playLead(rank === 12 ? 'xamco' : rank === 11 ? 'giangho' : 'xamcov2', false);
+    // 3 lá A vẫn để nghe được tiếng về hạng nếu đó là những lá cuối
+    playLead(rank === 12 ? 'xamco' : rank === 11 ? 'set2' : 'xamcov2', rank === 11);
   }
 
   function sfxPairAce() {

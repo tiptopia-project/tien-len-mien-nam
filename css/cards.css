@@ -516,11 +516,38 @@
 }
 .fx-charge path.core { stroke: #fff; stroke-width: 1; }
 
-/* Hàng chặt trên tay tích điện vàng (sảnh A đè vẫn màu xanh) */
+/* Hàng chặt trên tay tích điện vàng */
 .playing-card.is-bomb > svg.fx-charge { filter: drop-shadow(0 0 3px #ffc400) drop-shadow(0 0 6px #ff9d00); }
 .playing-card.is-bomb > .fx-charge path { stroke: #ffc400; }
 .playing-card.is-bomb > .fx-charge path.core { stroke: #fff6c2; }
 
+/* 3 lá A, sảnh A trên bàn: tích điện như hàng chặt, màu lấy từ --charge */
+.playing-card.is-ace-charged::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  box-shadow: inset 0 0 12px 3px var(--charge);
+  pointer-events: none;
+  animation: acePulse 1.6s ease-in infinite;
+}
+
+@keyframes acePulse {
+  0% { opacity: 0.25; }
+  70% { opacity: 0.8; }
+  82% { opacity: 1; box-shadow: inset 0 0 20px 5px var(--charge); }
+  100% { opacity: 0.25; }
+}
+
+.playing-card.is-ace-charged > .fx-charge path { stroke: var(--charge); }
+.playing-card.is-ace-charged > .fx-charge path.core { stroke: #fff; }
+
+@media (pointer: fine) {
+  .playing-card.is-ace-charged > svg.fx-charge { filter: drop-shadow(0 0 3px var(--charge)) drop-shadow(0 0 6px var(--charge)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .playing-card.is-ace-charged::after { animation: none; }
   .playing-card.is-bomb::after { animation: none; }
 }
