@@ -364,21 +364,68 @@
   const DRAW_MS = 150;
   const FALL_MS = 800;
 
-  // Tia điện nhỏ phóng ra quanh mép ngoài một lá bài (toạ độ màn hình)
-  function outerArc(r) {
-    const side = Math.floor(Math.random() * 4);
-    const vertical = side % 2 === 1;
-    const length = vertical ? r.height : r.width;
-    const start = Math.random() * length * 0.6;
-    const span = length * (0.2 + Math.random() * 0.2);
-    return Array.from({ length: 6 }, (_, i) => {
-      const along = start + (span * i) / 5;
-      const out = 1 + Math.random() * 13;
-      if (side === 0) return `${r.left + along},${r.top - out}`;
-      if (side === 1) return `${r.right + out},${r.top + along}`;
-      if (side === 2) return `${r.left + along},${r.bottom + out}`;
-      return `${r.left - out},${r.top + along}`;
-    }).join(' ');
+  // Đường sét tự nhiên: chia đôi đoạn nhiều lần, mỗi lần lệch điểm giữa ít dần
+  function fractal(a, b, rough, depth) {
+    let points = [a, b];
+    for (let d = 0; d < depth; d++) {
+      const next = [points[0]];
+      for (let i = 1; i < points.length; i++) {
+        const [x1, y1] = points[i - 1];
+        const [x2, y2] = points[i];
+        const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+        const off = (Math.random() - 0.5) * rough;
+        next.push([(x1 + x2) / 2 - ((y2 - y1) / len) * off, (y1 + y2) / 2 + ((x2 - x1) / len) * off], points[i]);
+      }
+      points = next;
+      rough *= 0.55;
+    }
+    return points;
+  }
+
+  // Một tia điện: quầng xanh rộng, mờ dần vào trong tới lõi trắng mảnh
+  function drawBolt(ctx, points, width, alpha) {
+    ctx.beginPath();
+    points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    [
+      [9, '40, 90, 255', 0.13],
+      [4.5, '50, 120, 255', 0.32],
+      [2, '90, 180, 255', 0.85],
+      [0.8, '255, 255, 255', 1]
+    ].forEach(([scale, rgb, a]) => {
+      ctx.lineWidth = width * scale;
+      ctx.strokeStyle = `rgba(${rgb}, ${a * alpha})`;
+      ctx.stroke();
+    });
+  }
+
+  // Nhánh rẽ từ một điểm trên tia chính, mảnh và mờ hơn
+  function branches(points, count, reach) {
+    return Array.from({ length: count }, () => {
+      const i = 1 + Math.floor(Math.random() * (points.length - 2));
+      const [x, y] = points[i];
+      const angle = (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.9) + (Math.random() < 0.8 ? 0 : Math.PI);
+      const len = reach * (0.35 + Math.random() * 0.65);
+      return fractal([x, y], [x + Math.cos(angle) * len, y + Math.sin(angle) * len], len * 0.45, 4);
+    });
+  }
+
+  // Tia điện nhỏ phóng ra từ mép một lá bài
+  function cardArc(r) {
+    const onEdge = () => {
+      const t = Math.random();
+      const side = Math.floor(Math.random() * 4);
+      if (side === 0) return [r.left + r.width * t, r.top];
+      if (side === 1) return [r.right, r.top + r.height * t];
+      if (side === 2) return [r.left + r.width * t, r.bottom];
+      return [r.left, r.top + r.height * t];
+    };
+    const from = onEdge();
+    const dx = from[0] - (r.left + r.width / 2);
+    const dy = from[1] - (r.top + r.height / 2);
+    const out = (10 + Math.random() * 34) / (Math.hypot(dx, dy) || 1);
+    // Phần lớn phóng ra ngoài, thỉnh thoảng bò sang một điểm khác trên mép
+    const to = Math.random() < 0.3 ? onEdge() : [from[0] + dx * out + Math.random() * 24 - 12, from[1] + dy * out + Math.random() * 24 - 12];
+    return fractal(from, to, Math.hypot(to[0] - from[0], to[1] - from[1]) * 0.4, 4);
   }
 
   // Sét xoẹt ngang cắt đôi cả bộ bài. Trả về hàm hủy khi có nước mới chen vào
@@ -391,15 +438,20 @@
     const midY = rects.reduce((sum, r) => sum + r.top + r.height / 2, 0) / rects.length;
     const w = window.innerWidth;
     const h = window.innerHeight;
+    const lite = isTouch();
+    const dpr = Math.min(window.devicePixelRatio || 1, lite ? 1.5 : 2);
     root.TLMN.Audio.sfxSanhA();
 
     const layer = document.createElement('div');
     layer.className = 'fx-shatter';
-    layer.innerHTML = `<svg class="fx-arcs" viewBox="0 0 ${w} ${h}"></svg>`;
+    layer.innerHTML = `<div class="fx-dusk"></div><canvas class="fx-sky" width="${w * dpr}" height="${h * dpr}"></canvas>`;
     document.body.appendChild(layer);
-    const arcs = layer.firstElementChild;
+    const ctx = layer.lastElementChild.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    // Quầng sáng và tia điện trong từng lá
+    // Quầng sáng và tia điện bám trên mặt từng lá
     const charges = targets.map((el) => {
       el.querySelectorAll('.fx-charge').forEach((fx) => fx.remove());
       el.insertAdjacentHTML('beforeend', '<svg class="fx-charge" viewBox="0 0 100 144" preserveAspectRatio="none" aria-hidden="true"></svg>');
@@ -407,51 +459,113 @@
       const halo = document.createElement('span');
       halo.className = 'fx-halo';
       el.appendChild(halo);
-      halo.animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.4 }, { opacity: 0.7, offset: 0.75 }, { opacity: 1 }], { duration: CLEAVE_AT, easing: 'ease-in', fill: 'forwards' });
+      halo.animate(
+        [0, 0.3, 0.15, 0.5, 0.3, 0.75, 0.5, 1].map((opacity) => ({ opacity })),
+        { duration: CLEAVE_AT, easing: 'ease-in', fill: 'forwards' }
+      );
       return svg;
     });
 
-    // Điện nạp dần: càng về sau càng nhiều tia, cả trong lẫn quanh lá bài
-    const began = performance.now();
-    const crackle = () => {
-      const level = Math.min(1, (performance.now() - began) / CLEAVE_AT);
-      charges.forEach((svg) => (svg.innerHTML = arcMarkup(1 + Math.floor(level * (isTouch() ? 3 : 5)))));
-      const count = Math.floor(level * (isTouch() ? 3 : 5));
-      arcs.innerHTML = rects
-        .map((r) =>
-          Array.from({ length: count }, () => {
-            const points = outerArc(r);
-            return `<polyline class="halo" points="${points}" /><polyline points="${points}" />`;
-          }).join('')
-        )
-        .join('');
+    // Đường sét chính: đoạn qua vùng bài cũng là đường cắt
+    const start = [left - 40, midY];
+    const end = [right + 40, midY];
+    const cut = fractal(start, end, 34, 6);
+    const head = fractal([-20, midY + Math.random() * 80 - 40], start, 70, 5);
+    const tail = fractal(end, [w + 20, midY + Math.random() * 80 - 40], 70, 5);
+    const main = [...head, ...cut.slice(1), ...tail.slice(1)];
+
+    const sparks = [];
+    const spark = (x, y, speed, life) => {
+      const angle = Math.random() * Math.PI * 2;
+      const v = speed * (0.3 + Math.random() * 0.7);
+      sparks.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v - speed * 0.3, age: 0, life: life * (0.5 + Math.random() * 0.5) });
     };
-    crackle();
-    const timer = setInterval(crackle, isTouch() ? 130 : 80);
 
-    // Đường sét ngang: gãy khúc nhẹ qua vùng bài, bài sẽ đứt đúng theo đường này
-    const cut = [];
-    for (let x = left - 40, i = 0; x < right + 40; x += 16, i++) {
-      cut.push([x, midY + (i % 2 ? 1 : -1) * (2 + Math.random() * 8)]);
-    }
-    cut.push([right + 40, midY]);
-    const tail = (from, to) =>
-      Array.from({ length: 5 }, (_, i) => [from + ((to - from) * i) / 5, midY + Math.random() * 36 - 18]);
-    const line = [...tail(0, left - 40), ...cut, ...tail(w, right + 40).reverse()].map((p) => p.join(',')).join(' ');
+    let arcs = [];
+    let forks = [];
+    let refreshed = 0;
+    let previous = performance.now();
+    const began = previous;
+    let frame = 0;
 
-    const draw = setTimeout(() => {
-      layer.insertAdjacentHTML(
-        'beforeend',
-        `<svg class="fx-cleave" viewBox="0 0 ${w} ${h}">${['halo', 'glow', 'core']
-          .map((part) => `<polyline class="${part}" points="${line}" pathLength="100" />`)
-          .join('')}</svg>`
-      );
-    }, CLEAVE_AT);
+    const render = (now) => {
+      const t = now - began;
+      const dt = Math.min(0.05, Math.max(0, (now - previous) / 1000));
+      previous = now;
+      const level = Math.min(1, t / CLEAVE_AT);
+      const struck = t >= CLEAVE_AT + DRAW_MS;
+      const after = t - CLEAVE_AT - DRAW_MS;
+
+      // Tia điện đổi hình liên tục theo nhịp giật
+      if (now - refreshed > (lite ? 75 : 50)) {
+        refreshed = now;
+        if (t < CLEAVE_AT + DRAW_MS) {
+          const count = 1 + Math.floor(level * level * (lite ? 3 : 5));
+          charges.forEach((svg) => (svg.innerHTML = arcMarkup(Math.ceil(count / 2))));
+          arcs = [];
+          rects.forEach((r) => {
+            for (let i = 0; i < count; i++) {
+              if (Math.random() < 0.75) arcs.push(cardArc(r));
+              if (Math.random() < level * 0.35) spark(r.left + Math.random() * r.width, Math.random() < 0.5 ? r.top : r.bottom, 130, 0.35);
+            }
+          });
+        }
+        forks = branches(main, lite ? 6 : 11, 90);
+      }
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'lighter';
+      if (t < CLEAVE_AT + DRAW_MS) {
+        arcs.forEach((points) => drawBolt(ctx, points, 0.7 + level * 0.8, 0.45 + Math.random() * 0.55));
+      }
+      if (t >= CLEAVE_AT && !struck) {
+        // Tia dẫn đường lao từ trái sang phải
+        const reach = -20 + (w + 40) * ((t - CLEAVE_AT) / DRAW_MS);
+        const lead = main.filter(([x]) => x <= reach);
+        if (lead.length > 1) {
+          drawBolt(ctx, lead, 1.6, 0.9);
+          const [x, y] = lead[lead.length - 1];
+          spark(x, y, 220, 0.3);
+        }
+      }
+      if (struck && after < 520) {
+        // Sét đánh lặp: sáng - tối - sáng rồi mới tắt
+        const beat = after < 90 ? 1 : after < 130 ? 0.2 : after < 230 ? 0.95 : after < 270 ? 0.3 : 0.75 * (1 - (after - 270) / 250);
+        const alpha = Math.max(0, beat);
+        drawBolt(ctx, main, 1.5 + 2.2 * alpha, alpha);
+        forks.forEach((points) => drawBolt(ctx, points, 0.9, alpha * 0.8));
+      }
+
+      // Tia lửa văng ra, rơi theo trọng lực, nguội dần từ trắng sang cam
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        p.vy += 700 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const cool = p.age / p.life;
+        ctx.lineWidth = 2.2 * (1 - cool) + 0.4;
+        ctx.strokeStyle = `rgba(255, ${Math.round(250 - cool * 110)}, ${Math.round(255 - cool * 215)}, ${1 - cool * cool})`;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025);
+        ctx.stroke();
+      }
+      frame = requestAnimationFrame(render);
+    };
+    frame = requestAnimationFrame(render);
 
     const split = setTimeout(() => {
-      clearInterval(timer);
-      arcs.remove();
+      charges.length = 0;
       splitCards(targets, rects, cut, layer, FALL_MS);
+      // Tia lửa bắn dọc theo đường cắt
+      cut.forEach(([x, y], i) => {
+        if (i % (lite ? 3 : 1) === 0 && x > left && x < right) spark(x, y, 320, 0.7);
+      });
       const flash = document.createElement('div');
       flash.className = 'fx-burst';
       layer.appendChild(flash);
@@ -459,20 +573,20 @@
       const view = document.getElementById('viewTable');
       if (view) {
         view.animate(
-          ['0 0', '-9px 5px', '8px -6px', '-6px -3px', '5px 4px', '-2px 1px', '0 0'].map((translate) => ({ translate })),
+          ['0 0', '-10px 6px', '9px -7px', '-7px -3px', '5px 4px', '-2px 1px', '0 0'].map((translate) => ({ translate })),
           { duration: 420 }
         );
       }
     }, CLEAVE_AT + DRAW_MS);
 
-    const done = setTimeout(() => layer.remove(), CLEAVE_AT + DRAW_MS + FALL_MS + 50);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(draw);
+    const stop = () => {
+      cancelAnimationFrame(frame);
       clearTimeout(split);
       clearTimeout(done);
       layer.remove();
     };
+    const done = setTimeout(stop, CLEAVE_AT + DRAW_MS + FALL_MS + 50);
+    return stop;
   }
 
   // Cắt mỗi lá làm hai nửa theo đường gãy khúc cut (toạ độ màn hình, từ trái sang phải)
@@ -502,6 +616,14 @@
         [`${path}, ${last}px ${height * 2}px, ${first}px ${height * 2}px`, 1]
       ].forEach(([shape, side]) => {
         const piece = clonePiece(el, shape);
+        // Mép cắt còn nóng: cháy đen ngoài, than đỏ giữa, lõi sáng nguội dần
+        const edge = points.map((p) => p.join(',')).join(' ');
+        piece.insertAdjacentHTML(
+          'beforeend',
+          `<svg class="fx-scorch" viewBox="0 0 ${width} ${height}">${['char', 'ember', 'hot']
+            .map((part) => `<polyline class="${part}" points="${edge}" />`)
+            .join('')}</svg>`
+        );
         layer.appendChild(piece);
         // Hai nửa tách ra, khựng một nhịp cho thấy vết cắt rồi mới rơi
         piece.animate(
