@@ -65,11 +65,11 @@
     src.start(ac.currentTime + (delay || 0)); // delay tính bằng giây
   }
 
-  // Âm thanh từ file: default / saomadoduoc = combo hình, giangho = đôi A và 3 lá A, sanh6 = combo từ 6 lá, set1 = 1 heo, set2 = từ 2 heo và chặt heo, khongthecan = không thể cản, rank1 / rank2 / rank3new = về nhất / nhì / ba
+  // Âm thanh từ file: default / saomadoduoc = combo hình, giangho = đôi A và 3 lá A, help = sảnh từ 6 lá, sanh6 = chặt, lucbattongtam = tự bỏ lượt, set1 = 1 heo, set2 = từ 2 heo và chặt heo, khongthecan = không thể cản, rank1 / rank2 / rank3new = về nhất / nhì / ba
   const CLIPS = {};
   const playing = {};
   const startedAt = {};
-  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecan', 'rank1', 'rank2', 'rank3new', 'kiem', 'xamconew', 'xamco', 'help', 'sanha', 'sanhaxuathien'].forEach((name) => {
+  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecan', 'rank1', 'rank2', 'rank3new', 'kiem', 'xamconew', 'xamco', 'help', 'sanha', 'sanhaxuathien', 'lucbattongtam'].forEach((name) => {
     if (typeof fetch !== 'function') return;
     // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
     const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
@@ -78,13 +78,15 @@
   });
 
   // Xám cô, đôi A, combo từ 6 lá lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản"
-  const KEEP_WITH_LEAD = ['xamco', 'khongthecan', 'xamconew', 'rank3new', 'help'];
+  const KEEP_WITH_LEAD = ['xamco', 'khongthecan', 'xamconew', 'rank3new', 'lucbattongtam'];
   let leadAt = 0;
   let leadClip = '';
   let leadKeepsRank = false;
   let leadPartner = '';
   let leadOnly = false; // true: tắt cả những tiếng thường được giữ lại
+  // Tiếng tự bỏ lượt phát ngay sau nước đánh nên không âm nào được lấn át
   const isKept = (name) =>
+    name === 'lucbattongtam' ||
     name === leadClip ||
     name === leadPartner ||
     (!leadOnly && (KEEP_WITH_LEAD.includes(name) || (leadKeepsRank && name.startsWith('rank'))));
@@ -162,14 +164,14 @@
     playLead('giangho', true);
   }
 
-  // Combo từ 6 lá trở lên
+  // Sảnh từ 6 lá trở lên (bộ bài của admin)
   function sfxLongCombo() {
-    playLead('sanh6', true);
+    playLead('help', true);
   }
 
   // "Lực bất tòng tâm": chỉ máy của người bị bỏ lượt phát
   function sfxHopeless() {
-    playClip('help');
+    playClip('lucbattongtam');
   }
 
   function sfxRank(rank) {
@@ -230,11 +232,13 @@
   }
 
   function sfxChop() {
+    playClip('sanh6');
     playClip('set2');
   }
 
-  // 3 đôi thông / tứ quý / 4 đôi thông: chỉ phát set2 và sanh6 cùng lúc, tắt mọi tiếng khác
-  function sfxBomb() {
+  // 3 đôi thông / tứ quý / 4 đôi thông: tắt mọi tiếng khác. Chặt thì phát set2 + sanh6, còn lại chỉ set2
+  function sfxBomb(isChop) {
+    if (!isChop) return playLead('set2', false, '', true);
     playLead('sanh6', false, 'set2', true);
     playClip('set2');
   }

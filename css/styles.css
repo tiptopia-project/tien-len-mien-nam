@@ -1707,7 +1707,7 @@ code {
   left: 0;
   right: 0;
   top: 60%;
-  translate: 0 -50%;
+  transform: translateY(-50%);
   z-index: 1000;
   pointer-events: none;
   display: flex;
@@ -1742,17 +1742,25 @@ code {
   animation: hopelessShine 1.5s ease-in-out forwards, hopelessDroop 1.6s ease-in forwards;
 }
 @keyframes hopelessBand {
-  0% { opacity: 0; translate: 0 -90%; }
-  18%, 75% { opacity: 1; translate: 0 -50%; }
-  100% { opacity: 0; translate: 0 -10%; }
+  0% { opacity: 0; transform: translateY(-90%); }
+  18%, 75% { opacity: 1; transform: translateY(-50%); }
+  100% { opacity: 0; transform: translateY(-10%); }
 }
 @keyframes hopelessShine { to { background-position: 0 0; } }
 /* Rũ xuống như thở dài */
 @keyframes hopelessDroop {
-  0%, 45% { rotate: 0deg; translate: 0 0; }
-  60% { rotate: 3.5deg; translate: 0 3px; }
-  70% { rotate: 2.5deg; translate: 0 2px; }
-  100% { rotate: 5deg; translate: 0 8px; }
+  0%, 45% { transform: translateY(0) rotate(0deg); }
+  60% { transform: translateY(3px) rotate(3.5deg); }
+  70% { transform: translateY(2px) rotate(2.5deg); }
+  100% { transform: translateY(8px) rotate(5deg); }
+}
+/* Điện thoại: chữ đứng màu, không chạy ánh bạc và không drop-shadow để khỏi vẽ lại mỗi khung hình */
+@media (pointer: coarse) {
+  .hopeless-text span {
+    background-position: 45% 0;
+    filter: none;
+    animation: hopelessDroop 1.6s ease-in forwards;
+  }
 }
 
 /* Bài còn lại của người về chót */

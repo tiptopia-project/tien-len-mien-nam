@@ -366,18 +366,21 @@
       }
     }
 
-    // 3 đôi thông / tứ quý / 4 đôi thông: chỉ có set2 + sanh6, các tiếng khác của nước này tắt hết
+    // 3 đôi thông / tứ quý / 4 đôi thông: bộ admin chỉ có set2 (chặt thì thêm sanh6); bộ thường im lặng, không hiệu ứng
+    const quietBomb = plainDeck && isBombCombo(played);
     let bombNow = false;
     if (isBombCombo(played) && !plainDeck) {
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastBombKey) {
         lastBombKey = key;
         bombNow = true;
-        Audio.sfxBomb();
+        // Chặt bằng lá cuối thì sự kiện là 'round_end', nhận ra qua chuỗi chặt
+        const kind = g.lastEvent.kind;
+        Audio.sfxBomb(kind === 'chop' || (kind === 'round_end' && g.chopChainCount > 0));
       }
     }
 
-    // Combo từ 6 lá trở lên, dùng cho mọi bộ bài; "Không thể cản" thì nhường cho âm thanh riêng
+    // Sảnh từ 6 lá trở lên của bộ bài admin; "Không thể cản" thì nhường cho âm thanh riêng
     if (played && played.length >= 6 && !isBombCombo(played) && !plainDeck && !arriving) {
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastLongKey) {
@@ -389,15 +392,16 @@
     switch (g.lastEvent.kind) {
       case 'play':
         // Bộ bài thường không có tiếng riêng: nước nào cũng dùng tiếng lá bài chạm bàn
-        if (!bombNow && !arriving && !ownSound && (plainDeck || !played || played.type !== 'triple')) {
+        if (!quietBomb && !bombNow && !arriving && !ownSound && (plainDeck || !played || played.type !== 'triple')) {
           const count = (played || { length: 1 }).length;
           Audio.sfxCardPlay(count);
         }
-        if (g.cutInSeat !== null && g.cutInSeat !== undefined) {
+        if (!quietBomb && g.cutInSeat !== null && g.cutInSeat !== undefined) {
           showDramaticBanner('CẮT VÒNG!', g.lastEvent.text, '#8be9ff');
         }
         break;
       case 'chop':
+        if (quietBomb) break;
         if (plainDeck) Audio.sfxCardPlay((played || { length: 1 }).length);
         else if (!bombNow) Audio.sfxChop();
         showDramaticBanner('CHẶT ĐẸP!', g.lastEvent.text, '#ffd177');
@@ -420,7 +424,7 @@
         break;
     }
 
-    if (g.lastEvent.unstoppable) {
+    if (g.lastEvent.unstoppable && !quietBomb) {
       // Đánh hết bài (về Nhất / Nhì / Ba) bằng "Không thể cản": chỉ phát tiếng về hạng
       const unstoppableSeat = g.tableCombo ? g.tableOwner : g.shownOwner;
       showUnstoppable(g.lastEvent, bombNow || g.finishedOrder.includes(unstoppableSeat));
@@ -774,16 +778,20 @@
     autoPassIfHopeless();
   }
 
-  // Đến lượt mình mà không đủ bài để đỡ sảnh / xám chi / đôi: hiện chữ rồi tự bỏ lượt
+  // Đến lượt mình mà trên tay không có bộ nào đè được bài trên bàn: hiện chữ rồi tự bỏ lượt
   let hopelessKey = '';
   function hopelessTurnKey() {
     const g = roomState && roomState.game;
     const me = getViewerSeat();
     if (!g || !me || roomState.phase !== 'playing' || !isMyTurn()) return '';
     const combo = g.tableCombo;
-    if (!combo || !['straight', 'triple', 'pair'].includes(combo.type)) return '';
-    const left = (me.hand || []).length;
-    if (!left || combo.cards.length <= left) return '';
+    const hand = me.hand || [];
+    if (!combo || !hand.length) return '';
+    const moves = Rules.generateValidPlays(hand, combo, {
+      allowChop: roomState.rules.allowChop,
+      hasPassedRound: me.passed
+    });
+    if (moves.length) return '';
     return `${roomState.code}:${roomState.roundNumber}:${g.lastEvent && g.lastEvent.ts}`;
   }
 
@@ -793,8 +801,8 @@
     hopelessKey = key;
     if (!key) return;
 
-    // Chờ một nhịp (và chờ hiệu ứng chạy xong) để kịp thấy bài vừa bắt, rồi mới tự bỏ lượt
-    const wait = catchLeft() + Math.max(1500, window.TLMN.Rules.effectDuration(roomState.game.tableCombo));
+    // Bỏ lượt ngay; chỉ chờ khi đang có cảnh phá bài (chặt, sét đánh) để bài mới kịp lên bàn
+    const wait = catchLeft();
     setTimeout(() => {
       if (hopelessTurnKey() !== key) return;
       selectedIds.clear();
@@ -810,8 +818,7 @@
     el.className = 'hopeless-text';
     el.innerHTML = '<span>Lực bất tòng tâm</span>';
     document.body.appendChild(el);
-    const game = roomState && roomState.game;
-    if (!game || !isBombCombo(game.tableCombo || game.shownCombo)) Audio.sfxHopeless();
+    Audio.sfxHopeless();
     setTimeout(() => el.remove(), 1600);
   }
 
