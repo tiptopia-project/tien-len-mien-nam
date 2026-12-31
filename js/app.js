@@ -682,12 +682,13 @@
     const g = roomState && roomState.game;
     const unstoppable = Boolean(g && g.lastEvent && g.lastEvent.unstoppable);
     if (entrance === 'storm') {
-      // Các lá tụ về xong thì cả bộ tích điện rồi tắt; "Không thể cản" thì nhường tiếng cho nó
-      Effects.gather(elements);
+      // Cả bộ rơi xuống một lượt như quân 2; "Không thể cản" thì nhường tiếng cho nó
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // Sảnh theo chất của quân A; 3 lá A luôn dùng màu cơ
+        const ace = shown.type === 'straight' && cards.find((c) => c.rank === 11);
+        Effects.slamGroup(elements, ace ? ace.suitKey : 'hearts');
+      }
       if (!unstoppable) Audio.sfxSanhAArrive();
-      setTimeout(() => {
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) Effects.zap(elements);
-      }, Effects.GATHER_MS);
       return;
     }
     // Quân 2 (lẻ, đôi, 3 lá) luôn rơi từ trên xuống

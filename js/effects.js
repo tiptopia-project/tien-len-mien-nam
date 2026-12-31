@@ -514,7 +514,7 @@
 
   // Quân 2 giáng từ trên cao xuống như sét đánh: vệt sét đi trước, lá rơi theo rồi dội xuống bàn
   // withStrike = false: chỉ lá rơi xuống, không có sét giáng theo
-  function dropIn(cards, withStrike = true) {
+  function dropIn(cards, withStrike = true, stagger = 90) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     cards.forEach((el) => (el.style.animation = 'none')); // bỏ kiểu bay vào từ phía người đánh
     if (withStrike) strike(cards);
@@ -531,12 +531,19 @@
           { transform: `translateY(${lite ? -9 : -16}px) scale(0.98, 1.03) rotate(${tilt})`, ...light(1.4), offset: 0.76, easing: 'ease-in' },
           { transform: `translateY(0) scale(1, 1) rotate(${tilt})`, ...light(1) }
         ],
-        { duration: lite ? 520 : 420, delay: i * 90, fill: 'backwards' }
+        { duration: lite ? 520 : 420, delay: i * stagger, fill: 'backwards' }
       );
     });
   }
 
   const GATHER_MS = 1000;
+
+  // Sảnh A / 3 lá A đè: cả nhóm giáng xuống cùng lúc kèm sét, chạm bàn thì tích điện như hàng chặt heo
+  // suitKey: chất của quân A, dòng điện cùng màu với quân 2 chất đó
+  function slamGroup(cards, suitKey = 'hearts') {
+    dropIn(cards, true, 0);
+    setTimeout(() => cards.forEach((el) => electrify(el, BOLT_COLORS[suitKey][0])), 260);
+  }
 
   // Sảnh A xuất hiện: mỗi lá bay vào từ một hướng rồi tụ lại đúng chỗ
   function gather(cards) {
@@ -623,5 +630,5 @@
     if (twos.length) thunder(twos, silent ? 0 : caught ? 2 : twos.length, caught);
   }
 
-  root.TLMN.Effects = { play, smash, slash, storm, dropIn, gather, zap, setCharged, GATHER_MS };
+  root.TLMN.Effects = { play, smash, slash, storm, dropIn, slamGroup, gather, zap, setCharged, GATHER_MS };
 })(window);
