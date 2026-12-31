@@ -65,6 +65,30 @@
     return cards.slice().sort((a, b) => cardValue(a) - cardValue(b));
   }
 
+  // Id các lá trên tay thuộc bộ chặt được Heo: tứ quý, từ 3 đôi thông trở lên
+  function findBombCardIds(hand) {
+    const byRank = Array.from({ length: 12 }, () => []); // bỏ Heo (rank 12)
+    for (const c of sortByValue(hand || [])) {
+      if (c.rank < 12) byRank[c.rank].push(c);
+    }
+    const ids = new Set();
+    byRank.forEach((cards) => {
+      if (cards.length === 4) cards.forEach((c) => ids.add(c.id));
+    });
+
+    let run = [];
+    for (let r = 0; r <= 12; r++) {
+      if (r < 12 && byRank[r].length >= 2) {
+        run.push(byRank[r]);
+        continue;
+      }
+      // Chuỗi đôi vừa đứt: đủ 3 đôi thì đánh dấu 2 lá chất lớn nhất của mỗi đôi
+      if (run.length >= 3) run.forEach((cards) => cards.slice(-2).forEach((c) => ids.add(c.id)));
+      run = [];
+    }
+    return ids;
+  }
+
   // Group cards so pairs, triples, four-of-a-kinds stand side by side, keeping rank order
   function sortByGroup(cards) {
     const counts = new Map();
@@ -710,6 +734,19 @@
     return plays.length > 0;
   }
 
+  // Thời gian sét đánh vỡ bài trên bàn trước khi quân 2 hiện ra
+  const CATCH_MS = 1100;
+
+  // Thời gian tia sáng chém đứt bài trước khi bộ chặt hiện ra (đủ cho tiếng kiếm phát hết)
+  const CHOP_MS = 1200;
+
+  // Thời gian phải chờ cảnh phá bài trên bàn: chặt, hoặc dùng 2 / đôi 2 / 3 lá 2 bắt bài; còn lại là 0
+  function catchDelay(tableCombo, combo) {
+    if (!tableCombo) return 0;
+    if (canBeatCombo(combo, tableCombo).isChop) return CHOP_MS;
+    return combo.cards.length <= 3 && combo.cards.every(isTwoCard) ? CATCH_MS : 0;
+  }
+
   // Thời gian (ms) để hiệu ứng của bộ bài chạy xong; máy chờ hết mới đánh tiếp
   function effectDuration(combo) {
     const hasPicture = combo.cards.some((c) => c.rank >= 8 && c.rank < 12); // J, Q, K, A
@@ -729,8 +766,11 @@
     createDeck,
     shuffleDeck,
     effectDuration,
+    CATCH_MS,
+    catchDelay,
     sortByValue,
     sortByGroup,
+    findBombCardIds,
     isTwoCard,
     isRedCard,
     isThreeOfSpades,

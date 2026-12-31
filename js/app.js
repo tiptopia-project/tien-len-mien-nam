@@ -168,8 +168,14 @@
           $('btnResultNext').textContent = isHost ? 'Ván mới' : 'Chờ chủ bàn...';
         }
         renderTable(prevTurn);
-        handleLastEventSound();
-        showChopSettle();
+        // Đang chiếu cảnh bắt bài thì tiếng và chữ của nước này chờ quân 2 hiện ra
+        const announce = () => {
+          if (!roomState || !roomState.game) return;
+          handleLastEventSound();
+          showChopSettle();
+        };
+        if (catchLeft()) setTimeout(announce, catchLeft());
+        else announce();
         const ev0 = state.game && state.game.lastEvent;
         if (state.phase === 'playing' && ev0 && ev0.kind === 'deal' && ev0.ts !== dealtTs) {
           dealtTs = ev0.ts;
@@ -180,7 +186,7 @@
           const key = `${state.code}:${state.roundNumber}`;
           shownResultsKey = key;
           const ev = state.game.lastEvent;
-          const wait = ev && ev.ngop ? (ev.unstoppable ? 3900 : 2000) : ev && ev.unstoppable ? 2000 : 750;
+          const wait = catchLeft() + (ev && ev.ngop ? (ev.unstoppable ? 3900 : 2000) : ev && ev.unstoppable ? 2000 : 750);
           setTimeout(() => {
             // Bỏ qua nếu trong lúc chờ đã rời bàn hoặc ván mới đã bắt đầu
             if (roomState && roomState.phase === 'ended' && `${roomState.code}:${roomState.roundNumber}` === key) {
@@ -196,6 +202,8 @@
     },
     onLeftRoom() {
       roomState = null;
+      stopCatch();
+      tableLive = null;
       document.querySelectorAll('.deal-layer, .hopeless-text').forEach((el) => el.remove());
       shownResultsKey = '';
       heardRanks = { round: -1, count: 0 };
@@ -621,6 +629,38 @@
     }, 2250);
   }
 
+  // Cảnh bắt bài bằng 2: trên bàn còn bài cũ cho tới khi vỡ xong
+  let tableLive = null; // bộ đang phải đỡ ở lần vẽ trước
+  let catchUntil = 0;
+  let catchTimer = null;
+  let cancelSmash = null;
+  const catchLeft = () => Math.max(0, catchUntil - Date.now());
+
+  function stopCatch() {
+    clearTimeout(catchTimer);
+    if (cancelSmash) cancelSmash();
+    cancelSmash = null;
+    catchUntil = 0;
+  }
+
+  function showTableCards(shown, styleId, caught) {
+    const comboWrap = $('tableComboCards');
+    comboWrap.innerHTML = '';
+    if (!shown || !shown.cards || !shown.cards.length) return;
+    const cards = shown.cards;
+    cards.forEach((c, idx) => {
+      const el = CardStyles.createCardElement(c, { size: 'table', styleId });
+      const tilt = (idx - (cards.length - 1) / 2) * 3.5;
+      el.style.setProperty('--tilt', `${tilt}deg`);
+      el.style.transform = `rotate(${tilt}deg)`;
+      comboWrap.appendChild(el);
+    });
+    fitTableCards();
+    const g = roomState && roomState.game;
+    const unstoppable = Boolean(g && g.lastEvent && g.lastEvent.unstoppable);
+    window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId, shown.type, unstoppable, caught);
+  }
+
   function renderTable(prevTurn) {
     if (!roomState || !roomState.game) return;
     const g = roomState.game;
@@ -673,21 +713,26 @@
     comboWrap.style.setProperty('--from-y', `${fromY}px`);
 
     // Only re-render center cards (and play drop animation) when the played combo actually changes
+    const beaten = tableLive;
+    tableLive = g.tableCombo || null;
     if (tableKey !== lastRenderedTableKey) {
+      // Bàn vừa được vẽ lại từ đầu (ván mới, vào lại) thì không có gì để bắt
+      const redraw = lastRenderedTableKey === null;
       lastRenderedTableKey = tableKey;
-      comboWrap.innerHTML = '';
-      if (shown && shown.cards && shown.cards.length > 0) {
-        const cards = shown.cards;
-        cards.forEach((c, idx) => {
-          const el = CardStyles.createCardElement(c, { size: 'table', styleId });
-          const tilt = (idx - (cards.length - 1) / 2) * 3.5;
-          el.style.setProperty('--tilt', `${tilt}deg`);
-          el.style.transform = `rotate(${tilt}deg)`;
-          comboWrap.appendChild(el);
-        });
-        fitTableCards();
-        const unstoppable = Boolean(g.lastEvent && g.lastEvent.unstoppable);
-        window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId, shown.type, unstoppable);
+      stopCatch();
+      const oldCards = Array.from(comboWrap.children);
+      const delay =
+        !redraw && oldCards.length && tableKey && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? Rules.catchDelay(beaten, shown)
+          : 0;
+      if (delay) {
+        // Chặt thì tia sáng chém đứt bài, 2 bắt bài thì sét đánh vỡ
+        const chop = Rules.canBeatCombo(shown, beaten).isChop;
+        catchUntil = Date.now() + delay;
+        cancelSmash = window.TLMN.Effects[chop ? 'slash' : 'smash'](oldCards);
+        catchTimer = setTimeout(() => showTableCards(shown, styleId, !chop), delay);
+      } else {
+        showTableCards(shown, styleId, false);
       }
     }
 
@@ -717,7 +762,7 @@
     if (!key) return;
 
     // Chờ một nhịp (và chờ hiệu ứng chạy xong) để kịp thấy bài vừa bắt, rồi mới tự bỏ lượt
-    const wait = Math.max(1500, window.TLMN.Rules.effectDuration(roomState.game.tableCombo));
+    const wait = catchLeft() + Math.max(1500, window.TLMN.Rules.effectDuration(roomState.game.tableCombo));
     setTimeout(() => {
       if (hopelessTurnKey() !== key) return;
       selectedIds.clear();
@@ -886,6 +931,7 @@
         const id = el.dataset.cardId;
         el.classList.toggle('selected', selectedIds.has(id));
       });
+      markBombCards(hand);
       return;
     }
     lastRenderedHandKey = handKey;
@@ -917,7 +963,17 @@
 
       wrap.appendChild(el);
     });
+    markBombCards(hand);
     layoutHand();
+  }
+
+  // Viền đỏ nhấp nháy quanh các lá thuộc hàng chặt, để người chơi không đánh lẻ nhầm
+  function markBombCards(hand) {
+    const allowChop = !roomState || !roomState.rules || roomState.rules.allowChop !== false;
+    const bombIds = allowChop ? Rules.findBombCardIds(hand) : new Set();
+    $('handCards')
+      .querySelectorAll('.playing-card')
+      .forEach((el) => el.classList.toggle('is-bomb', bombIds.has(el.dataset.cardId)));
   }
 
   // Xếp chồng bài trên tay vừa khít bề ngang, theo kích thước thật của lá

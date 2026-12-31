@@ -623,8 +623,10 @@
       }
       g.shownCombo = null;
       g.shownOwner = null;
+      // Bắt bài bằng 2: máy chờ thêm cảnh vỡ bài và sấm chớp
+      const catchMs = Rules.catchDelay(g.tableCombo, check.combo);
       g.tableCombo = check.combo;
-      g.fxUntil = Date.now() + Rules.effectDuration(check.combo);
+      g.fxUntil = Date.now() + Rules.effectDuration(check.combo) + (catchMs ? catchMs + 900 : 0);
       g.tableOwner = seatIndex;
       g.mustInclude3S = false;
       g.cutInSeat = !isCurrentTurn ? seatIndex : null;

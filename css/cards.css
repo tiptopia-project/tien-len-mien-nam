@@ -474,3 +474,26 @@
   color: #e8670c;
   text-shadow: none;
 }
+
+/* =========================================================
+   Hàng chặt (3+ đôi thông, tứ quý): viền đỏ nhấp nháy
+   ========================================================= */
+.playing-card.is-bomb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border: 3px solid #ff1f1f;
+  border-radius: inherit;
+  box-shadow: inset 0 0 8px rgba(255, 31, 31, 0.8);
+  pointer-events: none;
+  animation: bombBlink 1.6s ease-in-out infinite;
+}
+
+@keyframes bombBlink {
+  50% { opacity: 0.15; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playing-card.is-bomb::after { animation: none; }
+}

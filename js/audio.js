@@ -209,6 +209,16 @@
     playTone(290, 0.14, 'sine', 0.05, 190);
   }
 
+  // Sét đánh vỡ bài khi bị quân 2 bắt
+  function sfxStrike() {
+    playClip('set1');
+  }
+
+  // Tia sáng chém đứt bài khi bị chặt
+  function sfxSlash() {
+    playClip('kiem');
+  }
+
   function sfxChop() {
     playClip('set2');
   }
@@ -281,6 +291,8 @@
     sfxLongCombo,
     sfxHopeless,
     sfxTwo,
+    sfxStrike,
+    sfxSlash,
     sfxWin,
     sfxLose,
     sfxYourTurn,
