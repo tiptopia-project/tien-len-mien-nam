@@ -1262,6 +1262,11 @@ const server = http.createServer(async (req, res) => {
     res.end('Bad request');
     return;
   }
+  if (decodedPath.includes('\0')) {
+    res.writeHead(400);
+    res.end('Bad request');
+    return;
+  }
   if (decodedPath === '/') decodedPath = '/index.html';
   if (decodedPath === '/admin' || decodedPath === '/admin/') decodedPath = '/admin.html';
   const filePath = path.join(ROOT_DIR, decodedPath);

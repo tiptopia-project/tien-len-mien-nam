@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T06:22:17.091Z",
+  "updatedAt": "2026-12-31T06:20:44.390Z",
   "branding": {
     "announcement": "",
     "title": "Tiến Lên Miền Tây",
@@ -69,11 +69,48 @@
         "j_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798445163/tien-len-mien-nam/tu-tien/j_spades_1798445159885.png",
         "j_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798463207/tien-len-mien-nam/tu-tien/j_diamonds_1798463236989.png",
         "j_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798516951/tien-len-mien-nam/tu-tien/j_clubs_1798516950741.png",
-        "back": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798448035/tien-len-mien-nam/tu-tien/back_1798448031066.png",
+        "back": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798659359/tien-len-mien-nam/tu-tien/back_1798659357376.png",
         "num_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798531242/tien-len-mien-nam/tu-tien/num_clubs_1798531242540.png",
         "num_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798531322/tien-len-mien-nam/tu-tien/num_spades_1798531319747.png",
         "num_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798531122/tien-len-mien-nam/tu-tien/num_hearts_1798531121738.png",
         "num_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798531184/tien-len-mien-nam/tu-tien/num_diamonds_1798531184610.png"
+      }
+    },
+    {
+      "id": "bong-toi",
+      "name": "Bóng Tối",
+      "subtitle": "Bộ bài minh họa",
+      "badge": "Minh họa",
+      "enabled": true,
+      "darkBg": true,
+      "themeClass": "card-style-custom",
+      "numberStyle": "own",
+      "cards": {
+        "2_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798616828/tien-len-mien-nam/bong-toi/2_hearts_1798616825825.png",
+        "a_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798616834/tien-len-mien-nam/bong-toi/a_hearts_1798616833846.png",
+        "k_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798616843/tien-len-mien-nam/bong-toi/k_hearts_1798616842258.png",
+        "q_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798617127/tien-len-mien-nam/bong-toi/q_hearts_1798617126397.png",
+        "j_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798648834/tien-len-mien-nam/bong-toi/j_hearts_1798648831913.png",
+        "2_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798619953/tien-len-mien-nam/bong-toi/2_clubs_1798619950919.png",
+        "a_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798620708/tien-len-mien-nam/bong-toi/a_clubs_1798620705475.png",
+        "k_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798621153/tien-len-mien-nam/bong-toi/k_clubs_1798621150869.png",
+        "q_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798621491/tien-len-mien-nam/bong-toi/q_clubs_1798621486730.png",
+        "2_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798640930/tien-len-mien-nam/bong-toi/2_diamonds_1798640927788.png",
+        "a_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798642197/tien-len-mien-nam/bong-toi/a_diamonds_1798642194960.png",
+        "k_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798641882/tien-len-mien-nam/bong-toi/k_diamonds_1798641879592.png",
+        "q_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798643351/tien-len-mien-nam/bong-toi/q_diamonds_1798643349248.png",
+        "j_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798698037/tien-len-mien-nam/bong-toi/j_diamonds_1798698034083.png",
+        "2_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798644793/tien-len-mien-nam/bong-toi/2_spades_1798644791662.png",
+        "a_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798644668/tien-len-mien-nam/bong-toi/a_spades_1798644666404.webp",
+        "k_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798645200/tien-len-mien-nam/bong-toi/k_spades_1798645198078.png",
+        "q_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798645688/tien-len-mien-nam/bong-toi/q_spades_1798645685908.png",
+        "j_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798646801/tien-len-mien-nam/bong-toi/j_spades_1798646799084.png",
+        "j_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798648237/tien-len-mien-nam/bong-toi/j_clubs_1798648235220.png",
+        "num_hearts": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798656604/tien-len-mien-nam/bong-toi/num_hearts_1798656602527.png",
+        "num_diamonds": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798656949/tien-len-mien-nam/bong-toi/num_diamonds_1798656946300.png",
+        "num_spades": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798657322/tien-len-mien-nam/bong-toi/num_spades_1798657319325.png",
+        "num_clubs": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798657964/tien-len-mien-nam/bong-toi/num_clubs_1798657961952.png",
+        "back": "https://res.cloudinary.com/dglxrlydv/image/upload/v1798658514/tien-len-mien-nam/bong-toi/back_1798658511704.png"
       }
     }
   ]
