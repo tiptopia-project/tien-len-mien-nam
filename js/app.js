@@ -304,7 +304,10 @@
     heardRanks = { round: state.roundNumber, count };
     // prevPhase rỗng = mới vào / kết nối lại giữa ván: không phát lại
     if (!prevPhase || count <= before) return;
-    if (count <= 3) Audio.sfxRank(count);
+    // Tới trắng hoặc giết ngộp tất cả: dùng tiếng "Không thể cản" thay cho tiếng về Nhất
+    const sweep = count === 1 && (g.instantWin || (g.lastEvent && g.lastEvent.ngopAll));
+    if (sweep) Audio.sfxUnstoppable();
+    else if (count <= 3) Audio.sfxRank(count);
   }
 
   // Banner tổng điểm chặt khi vòng khép lại (chờ hiệu ứng chặt / không thể cản chiếu xong)
@@ -394,7 +397,9 @@
         // Bộ bài thường không có tiếng riêng: nước nào cũng dùng tiếng lá bài chạm bàn
         if (!quietBomb && !bombNow && !arriving && !ownSound && (plainDeck || !played || played.type !== 'triple')) {
           const count = (played || { length: 1 }).length;
-          Audio.sfxCardPlay(count);
+          // Đánh lẻ quân 3 đến 10 (rank 0..7) thì im lặng
+          const quietSingle = !!played && count === 1 && played.top.rank <= 7;
+          if (!quietSingle) Audio.sfxCardPlay(count);
         }
         if (!quietBomb && g.cutInSeat !== null && g.cutInSeat !== undefined) {
           showDramaticBanner('CẮT VÒNG!', g.lastEvent.text, '#8be9ff');
@@ -411,7 +416,9 @@
         showDramaticBanner('TỚI TRẮNG!', g.lastEvent.text, '#ffd177');
         break;
       case 'pass':
-        Audio.sfxPass();
+        // Tự bỏ lượt vì "Lực bất tòng tâm" thì không phát tiếng
+        if (!(hopelessPass && g.lastEvent.seatIndex === getViewerSeatIndex())) Audio.sfxPass();
+        hopelessPass = false;
         break;
       case 'round_end': {
         if (bombNow) break;
@@ -781,6 +788,7 @@
 
   // Đến lượt mình mà trên tay không có bộ nào đè được bài trên bàn: hiện chữ rồi tự bỏ lượt
   let hopelessKey = '';
+  let hopelessPass = false;
   function hopelessTurnKey() {
     const g = roomState && roomState.game;
     const me = getViewerSeat();
@@ -807,6 +815,7 @@
     setTimeout(() => {
       if (hopelessTurnKey() !== key) return;
       selectedIds.clear();
+      hopelessPass = true;
       net.passTurn();
       showHopelessText();
     }, wait);
@@ -819,7 +828,6 @@
     el.className = 'hopeless-text';
     el.innerHTML = '<span>Lực bất tòng tâm</span>';
     document.body.appendChild(el);
-    Audio.sfxHopeless();
     setTimeout(() => el.remove(), 1600);
   }
 

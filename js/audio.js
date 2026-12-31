@@ -65,11 +65,11 @@
     src.start(ac.currentTime + (delay || 0)); // delay tính bằng giây
   }
 
-  // Âm thanh từ file: default / saomadoduoc = combo hình, giangho = đôi A và 3 lá A, help = sảnh từ 6 lá, sanh6 = chặt, lucbattongtam = tự bỏ lượt, set1 = 1 heo, set2 = từ 2 heo và chặt heo, khongthecan = không thể cản, rank1 / rank2 / rank3new = về nhất / nhì / ba
+  // Âm thanh từ file: default / saomadoduoc = combo hình, giangho = đôi A và 3 lá A, help = sảnh từ 6 lá, sanh6 = chặt, lucbattongtam = tự bỏ lượt, set1 = 1 heo, set2 = từ 2 heo và chặt heo, khongthecanv2 = không thể cản, rank1 / rank2 / rank3new = về nhất / nhì / ba
   const CLIPS = {};
   const playing = {};
   const startedAt = {};
-  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecan', 'rank1', 'rank2', 'rank3new', 'kiem', 'xamconew', 'xamco', 'help', 'sanha', 'sanhaxuathien', 'lucbattongtam'].forEach((name) => {
+  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecanv2', 'rank1', 'rank2', 'rank3new', 'kiem', 'xamcov2', 'xamco', 'help', 'sanha', 'sanhaxuathien', 'lucbattongtam'].forEach((name) => {
     if (typeof fetch !== 'function') return;
     // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
     const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
@@ -78,7 +78,7 @@
   });
 
   // Xám cô, đôi A, combo từ 6 lá lấn át mọi tiếng của cùng nước đánh, trừ "không thể cản"
-  const KEEP_WITH_LEAD = ['xamco', 'khongthecan', 'xamconew', 'rank3new', 'lucbattongtam'];
+  const KEEP_WITH_LEAD = ['xamco', 'khongthecanv2', 'xamcov2', 'rank3new', 'lucbattongtam'];
   let leadAt = 0;
   let leadClip = '';
   let leadKeepsRank = false;
@@ -110,7 +110,7 @@
     if (muted || !clip) return;
     const ac = ensureContext();
     if (!ac) return;
-    if (name === 'khongthecan') {
+    if (name === 'khongthecanv2') {
       Object.keys(playing).forEach((key) => {
         if (!key.startsWith('rank')) playing[key].stop();
       });
@@ -154,10 +154,10 @@
     playClip('kiem');
   }
 
-  // Đánh 3 lá giống nhau: 3 lá A dùng giangho, 3 lá 2 dùng xamco, các xám cô còn lại dùng xamconew
+  // Đánh 3 lá giống nhau: 3 lá A dùng giangho, 3 lá 2 dùng xamco, các xám cô còn lại dùng xamcov2
   function sfxTriple(rank) {
     // A = 11, 2 = 12
-    playLead(rank === 12 ? 'xamco' : rank === 11 ? 'giangho' : 'xamconew', false);
+    playLead(rank === 12 ? 'xamco' : rank === 11 ? 'giangho' : 'xamcov2', false);
   }
 
   function sfxPairAce() {
@@ -244,7 +244,7 @@
   }
 
   function sfxUnstoppable() {
-    playClip('khongthecan');
+    playClip('khongthecanv2');
   }
 
   function sfxWin() {

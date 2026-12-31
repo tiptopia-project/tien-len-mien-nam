@@ -377,7 +377,13 @@ function armTurnTimer(room) {
   // Chưa tính giờ trong lúc chia bài / chiếu hiệu ứng
   const wait = Math.max(g.lastEvent.kind === 'deal' ? 3000 : bannerDelay(room), (g.fxUntil || 0) - Date.now(), 0);
   room.turnDeadline = Date.now() + wait + TURN_MS;
-  room.turnTimer = setTimeout(() => handleTurnTimeout(room, key), wait + TURN_MS);
+  room.turnTimer = setTimeout(() => {
+    try {
+      handleTurnTimeout(room, key);
+    } catch (err) {
+      console.error('Lỗi hết giờ lượt:', err);
+    }
+  }, wait + TURN_MS);
 }
 
 function handleTurnTimeout(room, key) {
@@ -886,6 +892,7 @@ function applyPlay(room, seatIndex, cardIds) {
   }
   if (justNgop) {
     g.lastEvent.ngop = true;
+    g.lastEvent.ngopAll = room.seats.every((s, i) => !s || i === seatIndex || s.ngop);
   }
   // Đánh xong mà vòng reset ngay (những người khác đã bỏ lượt): vẫn giữ bài trên bàn
   if (!g.tableCombo) {
@@ -946,22 +953,26 @@ function scheduleBotIfNeeded(room) {
   if (!seat || !seat.isBot) return;
 
   room.botTimer = setTimeout(() => {
-    if (room.phase !== 'playing' || !room.game || room.game.currentTurn !== seatIdx) return;
-    const oppCounts = room.seats
-      .filter((s, i) => i !== seatIdx && isStillPlaying(s))
-      .map((s) => s.hand.length);
+    try {
+      if (room.phase !== 'playing' || !room.game || room.game.currentTurn !== seatIdx) return;
+      const oppCounts = room.seats
+        .filter((s, i) => i !== seatIdx && isStillPlaying(s))
+        .map((s) => s.hand.length);
 
-    const move = AI.chooseMove(seat.hand, room.game.tableCombo, {
-      mustInclude3S: room.game.mustInclude3S,
-      allowChop: room.rules.allowChop,
-      hasPassedRound: seat.passed,
-      opponentCounts: oppCounts.length ? oppCounts : [13]
-    });
+      const move = AI.chooseMove(seat.hand, room.game.tableCombo, {
+        mustInclude3S: room.game.mustInclude3S,
+        allowChop: room.rules.allowChop,
+        hasPassedRound: seat.passed,
+        opponentCounts: oppCounts.length ? oppCounts : [13]
+      });
 
-    if (move && move.length > 0) {
-      applyPlay(room, seatIdx, move.map((c) => c.id));
-    } else if (room.game.tableCombo) {
-      applyPass(room, seatIdx);
+      if (move && move.length > 0) {
+        applyPlay(room, seatIdx, move.map((c) => c.id));
+      } else if (room.game.tableCombo) {
+        applyPass(room, seatIdx);
+      }
+    } catch (err) {
+      console.error('Lỗi lượt của máy:', err);
     }
   }, Math.max(bannerDelay(room) + 1400 + Math.floor(Math.random() * 200), (room.game.fxUntil || 0) - Date.now()));
 }
@@ -1175,7 +1186,7 @@ function handleClientMessage(client, raw) {
 // =========================================================
 // HTTP Static Server + WebSocket Upgrade
 // =========================================================
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const urlPath = (req.url || '/').split('?')[0];
 
   // Đường dẫn nhẹ cho cron giữ server thức
@@ -1307,7 +1318,21 @@ const server = http.createServer(async (req, res) => {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Content-Length': stat.size
     });
-    fs.createReadStream(filePath).pipe(res);
+    fs.createReadStream(filePath)
+      .on('error', (e) => {
+        console.error('Lỗi đọc file:', e);
+        res.destroy();
+      })
+      .pipe(res);
+  });
+}
+
+// Lỗi trong lúc xử lý request (vd. gọi Firebase thất bại) chỉ trả 500, không làm sập server
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
+    console.error('Lỗi xử lý request:', err);
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
   });
 });
 
@@ -1352,7 +1377,14 @@ server.on('upgrade', (req, socket) => {
     buffer = Buffer.concat([buffer, chunk]);
     buffer = parseWsFrames(
       buffer,
-      (text) => handleClientMessage(client, text),
+      (text) => {
+        // Một tin nhắn lỗi không được làm sập cả server
+        try {
+          handleClientMessage(client, text);
+        } catch (err) {
+          console.error('Lỗi xử lý tin nhắn:', err);
+        }
+      },
       (pingPayload) => {
         if (!socket.destroyed) socket.write(encodeWsPong(pingPayload));
       },
