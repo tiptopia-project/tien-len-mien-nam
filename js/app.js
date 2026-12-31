@@ -656,6 +656,8 @@
       comboWrap.appendChild(el);
     });
     fitTableCards();
+    // Quân 2 (lẻ, đôi, 3 lá) luôn rơi từ trên xuống
+    if (cards.every((c) => c.rank === 12)) window.TLMN.Effects.dropIn(Array.from(comboWrap.children));
     const g = roomState && roomState.game;
     const unstoppable = Boolean(g && g.lastEvent && g.lastEvent.unstoppable);
     window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId, shown.type, unstoppable, caught);
@@ -726,11 +728,11 @@
           ? Rules.catchDelay(beaten, shown)
           : 0;
       if (delay) {
-        // Chặt thì tia sáng chém đứt bài, 2 bắt bài thì sét đánh vỡ
-        const chop = Rules.canBeatCombo(shown, beaten).isChop;
+        // Chặt: tia sáng chém đứt bài. Sảnh A đè: sét nhiều phía. 2 bắt bài: sét đánh vỡ
+        const effect = Rules.canBeatCombo(shown, beaten).isChop ? 'slash' : shown.type === 'straight' ? 'storm' : 'smash';
         catchUntil = Date.now() + delay;
-        cancelSmash = window.TLMN.Effects[chop ? 'slash' : 'smash'](oldCards);
-        catchTimer = setTimeout(() => showTableCards(shown, styleId, !chop), delay);
+        cancelSmash = window.TLMN.Effects[effect](oldCards);
+        catchTimer = setTimeout(() => showTableCards(shown, styleId, effect === 'smash'), delay);
       } else {
         showTableCards(shown, styleId, false);
       }

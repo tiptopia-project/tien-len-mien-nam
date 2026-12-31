@@ -236,12 +236,189 @@
     };
   }
 
+  // Sảnh A: nứt ở CRACK_AT ms, rung thêm HOLD ms rồi mới nổ tung
+  const CRACK_AT = 750;
+  const HOLD = 350;
+  const FALL = 1.7; // giây bay sau khi nổ
+
+  // Mảnh rung tại chỗ, rồi văng theo hướng angle, bị hất lên, lật nhiều chiều và rơi theo trọng lực
+  function explode(el, angle, speed) {
+    const total = HOLD + FALL * 1000;
+    const vx = Math.cos(angle) * speed;
+    const vy = Math.sin(angle) * speed - 260;
+    const [ax, ay, az] = [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5];
+    const spin = (Math.random() < 0.5 ? -1 : 1) * (200 + Math.random() * 520);
+    const frame = (x, y, deg, offset, opacity, light) => ({
+      offset,
+      opacity,
+      filter: `brightness(${light})`,
+      transform: `perspective(700px) translate(${x}px, ${y}px) rotate3d(${ax}, ${ay}, ${az}, ${deg}deg)`
+    });
+    const jx = Math.cos(angle);
+    const jy = Math.sin(angle);
+    const frames = [0, 1, 2, 3, 4].map((i) => {
+      const push = 2 + i * 1.5 + (i % 2 ? 2 : 0);
+      return frame(jx * push, jy * push, 0, (i * HOLD) / 5 / total, 1, i % 2 ? 1.1 : 2.2);
+    });
+    for (let i = 0; i <= 10; i++) {
+      const t = (FALL * i) / 10;
+      const x = jx * 8 + vx * t * (1 - 0.2 * (t / FALL));
+      const y = jy * 8 + vy * t + 550 * t * t;
+      frames.push(frame(x, y, (spin * t) / FALL, (HOLD + t * 1000) / total, i < 7 ? 1 : (10 - i) / 3, i === 0 ? 2.8 : 1));
+    }
+    el.animate(frames, { duration: total, fill: 'forwards' });
+  }
+
+  // Sét đánh từ nhiều phía vào giữa bộ, rồi cả bộ vỡ theo đúng các đường sét
+  function storm(cards) {
+    const targets = cards.filter((el) => el.isConnected);
+    if (!targets.length) return () => {};
+    const rects = targets.map((el) => el.getBoundingClientRect());
+    const left = Math.min(...rects.map((r) => r.left));
+    const right = Math.max(...rects.map((r) => r.right));
+    const top = Math.min(...rects.map((r) => r.top));
+    const bottom = Math.max(...rects.map((r) => r.bottom));
+    const cx = (left + right) / 2;
+    const cy = (top + bottom) / 2;
+    const rx = (right - left) / 2;
+    const ry = (bottom - top) / 2;
+    const COUNT = 10;
+    const STEP = (Math.PI * 2) / COUNT;
+    // Điểm cách tâm d lần bán kính bộ bài theo hướng a (hình elip để bộ dài vẫn vỡ đều)
+    const at = (a, d) => [cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d];
+    const bolts = Array.from({ length: COUNT }, (_, i) => {
+      const angle = i * STEP + 0.3 + Math.random() * 0.24 - 0.12;
+      const points = [0, 0.25, 0.5, 0.75, 1, 1.4, 2.2, 4].map((d, k) => {
+        const [x, y] = at(angle, d);
+        const jitter = k ? (k % 2 ? 1 : -1) * (5 + Math.random() * 11) : 0;
+        return [x - Math.sin(angle) * jitter, y + Math.cos(angle) * jitter];
+      });
+      return { angle, points };
+    });
+    root.TLMN.Audio.sfxSanhA();
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const layer = document.createElement('div');
+    layer.className = 'fx-shatter';
+    // Đường sét vẽ từ ngoài vào tâm, lần lượt từng tia (xen kẽ các phía)
+    layer.innerHTML = `<svg class="fx-storm" viewBox="0 0 ${w} ${h}">${bolts
+      .map(({ points }, i) => {
+        const delay = ((i * 3) % COUNT) * 0.07;
+        const line = points.slice().reverse().map((p) => p.join(',')).join(' ');
+        return `<polyline points="${line}" pathLength="100" style="animation-delay:${delay}s, ${delay}s" />`;
+      })
+      .join('')}</svg>`;
+    document.body.appendChild(layer);
+
+    const split = setTimeout(() => {
+      // Vết nứt ngang nối hai tia sét kề nhau, để mỗi mảng vỡ thành 3 mảnh
+      const cross = (a, b, k) => [
+        (a.points[k][0] + b.points[k][0]) / 2 + Math.random() * 18 - 9,
+        (a.points[k][1] + b.points[k][1]) / 2 + Math.random() * 18 - 9
+      ];
+      const cracks = bolts.map((bolt, i) => {
+        const next = bolts[(i + 1) % COUNT];
+        return { near: cross(bolt, next, 2), far: cross(bolt, next, 4) };
+      });
+      bolts.forEach((bolt, i) => {
+        const a = bolt.points;
+        const b = bolts[(i + 1) % COUNT].points;
+        const mid = bolt.angle + ((bolts[(i + 1) % COUNT].angle - bolt.angle + Math.PI * 2) % (Math.PI * 2)) / 2;
+        const { near, far } = cracks[i];
+        const back = (points, from, to) => points.slice(from, to).reverse();
+        [
+          [...a.slice(0, 3), near, ...back(b, 0, 3)],
+          [...a.slice(2, 5), far, ...back(b, 2, 5), near],
+          [...a.slice(4), at(mid, 6), ...back(b, 4), far]
+        ].forEach((outline) => {
+          const xs = outline.map((p) => p[0]);
+          const ys = outline.map((p) => p[1]);
+          const box = { l: Math.max(left, Math.min(...xs)), r: Math.min(right, Math.max(...xs)), t: Math.max(top, Math.min(...ys)), b: Math.min(bottom, Math.max(...ys)) };
+          if (box.l >= box.r || box.t >= box.b) return; // mảnh nằm ngoài bộ bài
+          const piece = document.createElement('div');
+          piece.className = 'fx-storm-piece';
+          piece.style.clipPath = `polygon(${outline.map((p) => `${p[0]}px ${p[1]}px`).join(', ')})`;
+          targets.forEach((el, n) => {
+            const r = rects[n];
+            if (r.right > box.l && r.left < box.r && r.bottom > box.t && r.top < box.b) {
+              piece.appendChild(clonePiece(el, '0 0, 100% 0, 100% 100%, 0 100%'));
+            }
+          });
+          const x = (box.l + box.r) / 2;
+          const y = (box.t + box.b) / 2;
+          piece.style.transformOrigin = `${x}px ${y}px`;
+          layer.insertBefore(piece, layer.firstChild);
+          explode(piece, Math.atan2(y - cy, x - cx), 180 + Math.random() * 320);
+        });
+      });
+
+      // Vụn giấy bắn ra theo cú nổ
+      for (let i = 0; i < 60; i++) {
+        const chip = document.createElement('i');
+        chip.className = 'fx-chip';
+        const x = left + Math.random() * (right - left);
+        const y = top + Math.random() * (bottom - top);
+        chip.style.cssText = `left:${x}px;top:${y}px;width:${4 + Math.random() * 9}px;height:${3 + Math.random() * 8}px`;
+        layer.appendChild(chip);
+        explode(chip, Math.atan2(y - cy, x - cx) + Math.random() - 0.5, 260 + Math.random() * 480);
+      }
+      targets.forEach((el) => (el.style.visibility = 'hidden'));
+    }, CRACK_AT);
+
+    const burst = setTimeout(() => {
+      const flash = document.createElement('div');
+      flash.className = 'fx-thunder';
+      flash.style.setProperty('--flash', '190, 220, 255');
+      const ring = document.createElement('span');
+      ring.className = 'fx-ring';
+      ring.style.left = `${cx}px`;
+      ring.style.top = `${cy}px`;
+      layer.append(flash, ring);
+      // Rung cả bàn theo cú nổ
+      const view = document.getElementById('viewTable');
+      if (view) {
+        view.animate(
+          ['0 0', '-9px 5px', '8px -6px', '-6px -3px', '5px 4px', '-2px 1px', '0 0'].map((translate) => ({ translate })),
+          { duration: 420 }
+        );
+      }
+    }, CRACK_AT + HOLD);
+    const done = setTimeout(() => layer.remove(), 3350);
+    return () => {
+      clearTimeout(split);
+      clearTimeout(burst);
+      clearTimeout(done);
+      layer.remove();
+    };
+  }
+
   // Cảnh bắt bài: sét đánh, rồi bài trên bàn vỡ nát. Trả về hàm hủy khi có nước mới chen vào
   function smash(cards) {
     strike(cards);
     root.TLMN.Audio.sfxStrike();
     const timer = setTimeout(() => shatter(cards), 300);
     return () => clearTimeout(timer);
+  }
+
+  // Quân 2 giáng từ trên cao xuống như sét đánh: vệt sét đi trước, lá rơi theo rồi dội xuống bàn
+  function dropIn(cards) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    cards.forEach((el) => (el.style.animation = 'none')); // bỏ kiểu bay vào từ phía người đánh
+    strike(cards);
+    cards.forEach((el, i) => {
+      const tilt = el.style.getPropertyValue('--tilt') || '0deg';
+      const height = el.getBoundingClientRect().bottom + 20;
+      el.animate(
+        [
+          { transform: `translateY(${-height}px) scale(0.9, 1.5) rotate(0deg)`, filter: 'brightness(2.8)', zIndex: 30, easing: 'cubic-bezier(0.6, 0, 1, 0.6)' },
+          { transform: `translateY(0) scale(1.18, 0.82) rotate(${tilt})`, filter: 'brightness(2.4)', zIndex: 30, offset: 0.5 },
+          { transform: `translateY(-16px) scale(0.96, 1.06) rotate(${tilt})`, filter: 'brightness(1.4)', offset: 0.72 },
+          { transform: `translateY(0) scale(1) rotate(${tilt})`, filter: 'brightness(1)' }
+        ],
+        { duration: 420, delay: i * 90, fill: 'backwards' }
+      );
+    });
   }
 
   // Các "hàng" được chớp sét đỏ giống 2 cơ
@@ -298,8 +475,9 @@
       if (c.rank === 12) electrify(elements[i], BOLT_COLORS[c.suitKey][0]);
     });
     const twos = cards.filter((c) => c.rank === 12);
-    if (twos.length) thunder(twos, silent ? 0 : twos.length);
+    // Bắt bằng 2 lẻ thì dùng set2, vì set1 đã phát lúc sét đánh vỡ bài
+    if (twos.length) thunder(twos, silent ? 0 : caught ? 2 : twos.length);
   }
 
-  root.TLMN.Effects = { play, smash, slash };
+  root.TLMN.Effects = { play, smash, slash, storm, dropIn };
 })(window);

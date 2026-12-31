@@ -1859,3 +1859,53 @@ code {
   28% { stroke-dashoffset: 0; opacity: 1; }
   100% { stroke-dashoffset: 0; opacity: 0; }
 }
+
+/* Sảnh A: sét đánh nhiều phía, bài vỡ theo đường sét */
+.fx-storm {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 5px #8be9ff) drop-shadow(0 0 14px #4d8dff);
+}
+.fx-storm polyline {
+  fill: none;
+  stroke: #f2f8ff;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+  animation: fxBoltIn 0.14s ease-in forwards, fxBoltOut 2.2s linear forwards;
+}
+@keyframes fxBoltIn {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes fxBoltOut {
+  0%, 35% { opacity: 1; }
+  42% { opacity: 0.3; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fx-storm-piece {
+  position: absolute;
+  inset: 0;
+}
+.fx-chip {
+  position: absolute;
+  background: #f5f1e8;
+  clip-path: polygon(0 0, 100% 25%, 35% 100%);
+}
+.fx-ring {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  margin: -40px 0 0 -40px;
+  border: 5px solid #cfeaff;
+  border-radius: 50%;
+  box-shadow: 0 0 24px #4d8dff, inset 0 0 24px #4d8dff;
+  animation: fxRing 0.55s ease-out forwards;
+}
+@keyframes fxRing {
+  to { transform: scale(9); opacity: 0; }
+}

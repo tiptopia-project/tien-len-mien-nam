@@ -735,15 +735,19 @@
   }
 
   // Thời gian sét đánh vỡ bài trên bàn trước khi quân 2 hiện ra
-  const CATCH_MS = 1100;
+  const CATCH_MS = 1000; // đúng lúc các mảnh vỡ vừa tan, quân 2 xuống ngay
 
   // Thời gian tia sáng chém đứt bài trước khi bộ chặt hiện ra (đủ cho tiếng kiếm phát hết)
   const CHOP_MS = 1200;
+
+  // Sảnh A đè sảnh: sét đánh nhiều phía, chờ hết đoạn chính của sanha.mp3
+  const SANH_A_MS = 3400;
 
   // Thời gian phải chờ cảnh phá bài trên bàn: chặt, hoặc dùng 2 / đôi 2 / 3 lá 2 bắt bài; còn lại là 0
   function catchDelay(tableCombo, combo) {
     if (!tableCombo) return 0;
     if (canBeatCombo(combo, tableCombo).isChop) return CHOP_MS;
+    if (combo.type === 'straight' && tableCombo.type === 'straight' && combo.top.rank === 11) return SANH_A_MS;
     return combo.cards.length <= 3 && combo.cards.every(isTwoCard) ? CATCH_MS : 0;
   }
 
