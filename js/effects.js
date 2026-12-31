@@ -160,7 +160,7 @@
     let bolts = '';
     for (let i = 0; i < count; i++) {
       const color = BOLT_COLORS[ordered[i % ordered.length].suitKey][0];
-      const x = edges ? (i ? 92 : 8) : (100 * (i + 0.5)) / count;
+      const x = edges ? (i ? 72 : 28) : (100 * (i + 0.5)) / count;
       let points = `${x},0`;
       for (let y = 12; y <= 72; y += 12) points += ` ${x + (Math.random() * 16 - 8)},${y}`;
       bolts += `<polyline points="${points}" style="--bolt:${color}" />`;
