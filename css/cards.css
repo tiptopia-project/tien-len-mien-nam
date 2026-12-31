@@ -476,23 +476,50 @@
 }
 
 /* =========================================================
-   Hàng chặt (3+ đôi thông, tứ quý): viền đỏ nhấp nháy
+   Hàng chặt (3+ đôi thông, tứ quý): tích điện
    ========================================================= */
 .playing-card.is-bomb::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 6;
-  border: 3px solid #ff1f1f;
   border-radius: inherit;
-  box-shadow: inset 0 0 8px rgba(255, 31, 31, 0.8);
+  box-shadow: inset 0 0 6px 2px rgba(255, 196, 0, 0.85);
   pointer-events: none;
-  animation: bombBlink 1.6s ease-in-out infinite;
+  animation: chargePulse 1.6s ease-in infinite;
 }
 
-@keyframes bombBlink {
-  50% { opacity: 0.15; }
+@keyframes chargePulse {
+  0% { opacity: 0.25; }
+  70% { opacity: 0.8; box-shadow: inset 0 0 12px 3px rgba(255, 196, 0, 0.95); }
+  82% { opacity: 1; box-shadow: inset 0 0 20px 5px rgba(255, 224, 110, 1); }
+  100% { opacity: 0.25; }
 }
+
+/* Tia lửa điện nhỏ bám mép lá bài (dùng cả cho sảnh A đè trên bàn) */
+.playing-card > svg.fx-charge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 7;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px #4d8dff) drop-shadow(0 0 6px #4d8dff);
+}
+.fx-charge path {
+  fill: none;
+  stroke: #4d8dff;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+.fx-charge path.core { stroke: #fff; stroke-width: 1; }
+
+/* Hàng chặt trên tay tích điện vàng (sảnh A đè vẫn màu xanh) */
+.playing-card.is-bomb > svg.fx-charge { filter: drop-shadow(0 0 3px #ffc400) drop-shadow(0 0 6px #ff9d00); }
+.playing-card.is-bomb > .fx-charge path { stroke: #ffc400; }
+.playing-card.is-bomb > .fx-charge path.core { stroke: #fff6c2; }
 
 @media (prefers-reduced-motion: reduce) {
   .playing-card.is-bomb::after { animation: none; }

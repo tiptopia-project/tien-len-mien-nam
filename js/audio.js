@@ -184,8 +184,8 @@
     const n = Math.min(Math.max(count || 1, 1), 6);
     for (let i = 0; i < n; i++) {
       setTimeout(() => {
-        playNoiseBurst(0.075, 1600 + i * 160, 0.075);
-        playTone(180 + i * 28, 0.07, 'sine', 0.04, 95);
+        playNoiseBurst(0.075, 1600 + i * 160, 0.6);
+        playTone(180 + i * 28, 0.07, 'sine', 0.3, 95);
       }, i * 38);
     }
   }

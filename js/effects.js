@@ -60,17 +60,107 @@
     });
   }
 
+  // Bộ bài tích điện: quầng sáng và tia lửa điện nhỏ dày dần, lóe một nhịp rồi tắt.
+  // Tia nằm gọn trong từng lá, bám sát mép để không che mặt bài.
+  const ZAP_MS = 1300;
+
+  // Một tia ngắn gãy khúc chạy dọc theo một cạnh lá bài (khung 100 x 144)
+  function edgeArc() {
+    const side = Math.floor(Math.random() * 4);
+    const vertical = side % 2 === 1;
+    const length = vertical ? 144 : 100;
+    const start = Math.random() * length * 0.65;
+    const span = length * (0.18 + Math.random() * 0.17);
+    const points = Array.from({ length: 6 }, (_, i) => {
+      const along = start + (span * i) / 5;
+      const inward = 2 + Math.random() * 11;
+      if (side === 0) return `${along},${inward}`;
+      if (side === 1) return `${100 - inward},${along}`;
+      if (side === 2) return `${along},${144 - inward}`;
+      return `${inward},${along}`;
+    });
+    return `M${points.join('L')}`;
+  }
+
+  const arcMarkup = (count) =>
+    Array.from({ length: count }, () => {
+      const d = edgeArc();
+      return `<path d="${d}" /><path class="core" d="${d}" />`;
+    }).join('');
+
+  // Bài hàng chặt trên tay: tích điện liên tục theo nhịp, tia dày dần rồi xả và nạp lại
+  const CHARGE_MS = 1600; // khớp với nhịp chargePulse trong cards.css
+
+  function setCharged(el, on) {
+    const old = el.querySelector('.fx-charge');
+    if (!on) {
+      if (old) old.remove();
+      return;
+    }
+    if (old) return; // đang tích điện rồi, không vẽ lại từ đầu
+    el.insertAdjacentHTML('beforeend', '<svg class="fx-charge" viewBox="0 0 100 144" preserveAspectRatio="none" aria-hidden="true"></svg>');
+    const svg = el.lastElementChild;
+    svg.innerHTML = arcMarkup(2);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const began = performance.now();
+    // Dừng khi lá bài rời tay hoặc hết thuộc hàng chặt
+    const timer = setInterval(() => {
+      if (!svg.isConnected) return clearInterval(timer);
+      const phase = ((performance.now() - began) % CHARGE_MS) / CHARGE_MS;
+      svg.innerHTML = arcMarkup(1 + Math.floor(phase * 3));
+    }, 110);
+  }
+
+  function zap(cards) {
+    cards.forEach((el) => {
+      if (!el.isConnected) return;
+      el.insertAdjacentHTML(
+        'beforeend',
+        `<svg class="fx-charge" viewBox="0 0 100 144" preserveAspectRatio="none" aria-hidden="true"></svg>`
+      );
+      const svg = el.lastElementChild;
+      const began = performance.now();
+      const crackle = () => {
+        // Càng về sau càng nhiều tia: từ 1 lên 5
+        const count = 1 + Math.floor(Math.min(1, (performance.now() - began) / (ZAP_MS * 0.7)) * 4);
+        svg.innerHTML = arcMarkup(count);
+      };
+      crackle();
+      const timer = setInterval(crackle, 80);
+
+      // Quầng sáng nạp dần, đỉnh điểm lóe lên rồi tắt
+      const glow = (inner, outer, alpha) => `inset 0 0 ${inner}px rgba(120, 180, 255, ${alpha}), 0 0 ${outer}px rgba(77, 141, 255, ${alpha})`;
+      el.animate(
+        [
+          { boxShadow: glow(0, 0, 0), filter: 'brightness(1)' },
+          { boxShadow: glow(8, 6, 0.6), filter: 'brightness(1.1)', offset: 0.3 },
+          { boxShadow: glow(5, 4, 0.45), filter: 'brightness(1.02)', offset: 0.4 },
+          { boxShadow: glow(18, 16, 0.9), filter: 'brightness(1.25)', offset: 0.7 },
+          { boxShadow: glow(30, 28, 1), filter: 'brightness(1.8)', offset: 0.8 },
+          { boxShadow: glow(0, 0, 0), filter: 'brightness(1)' }
+        ],
+        { duration: ZAP_MS, easing: 'ease-in' }
+      );
+      svg.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: ZAP_MS, fill: 'forwards' });
+      setTimeout(() => {
+        clearInterval(timer);
+        svg.remove();
+      }, ZAP_MS);
+    });
+  }
+
   // twos: các quân 2 vừa đánh, mỗi quân cho tia sét màu riêng
-  function thunder(twos, soundCount) {
+  // edges: vừa bắt bài, chỉ đánh 2 tia ở hai rìa màn hình
+  function thunder(twos, soundCount, edges) {
     const ordered = twos.slice().sort((a, b) => b.suit - a.suit);
     const layer = document.createElement('div');
     layer.className = 'fx-thunder';
     layer.style.setProperty('--flash', BOLT_COLORS[ordered[0].suitKey][1]);
-    const count = Math.max(2, ordered.length);
+    const count = edges ? 2 : Math.max(2, ordered.length);
     let bolts = '';
     for (let i = 0; i < count; i++) {
       const color = BOLT_COLORS[ordered[i % ordered.length].suitKey][0];
-      const x = (100 * (i + 0.5)) / count;
+      const x = edges ? (i ? 92 : 8) : (100 * (i + 0.5)) / count;
       let points = `${x},0`;
       for (let y = 12; y <= 72; y += 12) points += ` ${x + (Math.random() * 16 - 8)},${y}`;
       bolts += `<polyline points="${points}" style="--bolt:${color}" />`;
@@ -129,7 +219,7 @@
       const height = el.offsetHeight;
       SHARDS.forEach((shape) => {
         const piece = el.cloneNode(true);
-        piece.querySelectorAll('.fx-electric, .fx-sweep').forEach((fx) => fx.remove());
+        piece.querySelectorAll('.fx-electric, .fx-charge, .fx-sweep').forEach((fx) => fx.remove());
         piece.style.cssText += `;position:absolute;margin:0;animation:none;transition:none;box-shadow:none;width:${width}px;height:${height}px;left:${r.left + (r.width - width) / 2}px;top:${r.top + (r.height - height) / 2}px;clip-path:polygon(${shape})`;
         layer.appendChild(piece);
         // Hướng văng: từ tâm vỡ ra phía ngoài của mảnh
@@ -160,7 +250,7 @@
     const width = el.offsetWidth;
     const height = el.offsetHeight;
     const piece = el.cloneNode(true);
-    piece.querySelectorAll('.fx-electric, .fx-sweep').forEach((fx) => fx.remove());
+    piece.querySelectorAll('.fx-electric, .fx-charge, .fx-sweep').forEach((fx) => fx.remove());
     piece.style.cssText += `;position:absolute;margin:0;animation:none;transition:none;box-shadow:none;width:${width}px;height:${height}px;left:${r.left + (r.width - width) / 2}px;top:${r.top + (r.height - height) / 2}px;clip-path:polygon(${shape})`;
     return piece;
   }
@@ -402,10 +492,11 @@
   }
 
   // Quân 2 giáng từ trên cao xuống như sét đánh: vệt sét đi trước, lá rơi theo rồi dội xuống bàn
-  function dropIn(cards) {
+  // withStrike = false: chỉ lá rơi xuống, không có sét giáng theo
+  function dropIn(cards, withStrike = true) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     cards.forEach((el) => (el.style.animation = 'none')); // bỏ kiểu bay vào từ phía người đánh
-    strike(cards);
+    if (withStrike) strike(cards);
     cards.forEach((el, i) => {
       const tilt = el.style.getPropertyValue('--tilt') || '0deg';
       const height = el.getBoundingClientRect().bottom + 20;
@@ -459,32 +550,36 @@
     if (!style || (style.isBuiltin && !caught)) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    // Mọi quân có ảnh (trừ quân 2) cùng hiện to kèm viền xanh lá rồi nhỏ dần
+    // Quân có ảnh (trừ quân 2): đánh lẻ thì lên bàn như lá số, còn combo thì hiện to kèm viền rồi nhỏ dần
     const pictured = elements.filter((_, i) => cards[i].rank < 12 && style.cards[cards[i].id]);
     if (pictured.length) {
       if (!silent && !isBomb && comboType !== 'single' && !cards.some((c) => c.rank === 12)) root.TLMN.Audio.sfxPicture(cards, comboType);
-      // Sảnh có hình: phóng to cả lá số cùng lúc; sảnh dài thì phóng ít lại để không tràn màn hình
-      const zoomed = comboType === 'straight' ? elements : pictured;
-      const first = zoomed[0];
-      const last = zoomed[zoomed.length - 1];
-      const width = last.offsetLeft + last.offsetWidth - first.offsetLeft;
-      const zoom = Math.max(1, Math.min(1.45, (window.innerWidth - 16) / width));
-      const glow = isBomb
-        ? '0 0 0 3px #ff2a2a, 0 0 22px 8px rgba(255, 42, 42, 0.9)'
-        : '0 0 0 3px #35e65a, 0 0 22px 8px rgba(40, 230, 90, 0.9)';
-      const none = '0 0 0 0 transparent, 0 0 0 0 transparent';
-      // Dãn các lá ra theo độ phóng để chúng không che nhau thêm
-      const centers = zoomed.map((el) => el.offsetLeft + el.offsetWidth / 2);
-      const mid = (centers[0] + centers[centers.length - 1]) / 2;
-      zoomed.forEach((el, i) => {
-        const big = { scale: `${zoom}`, translate: `${(centers[i] - mid) * (zoom - 1)}px`, boxShadow: glow, zIndex: OVER_SEATS };
-        el.animate(
-          [big, Object.assign({ offset: 0.35 }, big), { scale: '1', translate: '0px', boxShadow: none, zIndex: OVER_SEATS }],
-          { duration: 1200, easing: 'ease-in-out' }
-        );
-      });
-      // Bài thu về xong, một ánh trắng lướt ngang các lá có hình
-      setTimeout(() => sweepGroup(pictured), 1220);
+      if (comboType === 'single') {
+        setTimeout(() => sweepGroup(pictured), 280); // cardDrop trong styles.css dài 260ms
+      } else {
+        // Sảnh có hình: phóng to cả lá số cùng lúc; sảnh dài thì phóng ít lại để không tràn màn hình
+        const zoomed = comboType === 'straight' ? elements : pictured;
+        const first = zoomed[0];
+        const last = zoomed[zoomed.length - 1];
+        const width = last.offsetLeft + last.offsetWidth - first.offsetLeft;
+        const zoom = Math.max(1, Math.min(1.45, (window.innerWidth - 16) / width));
+        const glow = isBomb
+          ? '0 0 0 3px #ff2a2a, 0 0 22px 8px rgba(255, 42, 42, 0.9)'
+          : '0 0 0 3px #35e65a, 0 0 22px 8px rgba(40, 230, 90, 0.9)';
+        const none = '0 0 0 0 transparent, 0 0 0 0 transparent';
+        // Dãn các lá ra theo độ phóng để chúng không che nhau thêm
+        const centers = zoomed.map((el) => el.offsetLeft + el.offsetWidth / 2);
+        const mid = (centers[0] + centers[centers.length - 1]) / 2;
+        zoomed.forEach((el, i) => {
+          const big = { scale: `${zoom}`, translate: `${(centers[i] - mid) * (zoom - 1)}px`, boxShadow: glow, zIndex: OVER_SEATS };
+          el.animate(
+            [big, Object.assign({ offset: 0.35 }, big), { scale: '1', translate: '0px', boxShadow: none, zIndex: OVER_SEATS }],
+            { duration: 1200, easing: 'ease-in-out' }
+          );
+        });
+        // Bài thu về xong, một ánh trắng lướt ngang các lá có hình
+        setTimeout(() => sweepGroup(pictured), 1220);
+      }
     }
 
     if (isBomb) {
@@ -499,8 +594,8 @@
     });
     const twos = cards.filter((c) => c.rank === 12);
     // Bắt bằng 2 lẻ thì dùng set2, vì set1 đã phát lúc sét đánh vỡ bài
-    if (twos.length) thunder(twos, silent ? 0 : caught ? 2 : twos.length);
+    if (twos.length) thunder(twos, silent ? 0 : caught ? 2 : twos.length, caught);
   }
 
-  root.TLMN.Effects = { play, smash, slash, storm, dropIn, gather, sweepGroup, GATHER_MS };
+  root.TLMN.Effects = { play, smash, slash, storm, dropIn, gather, zap, setCharged, GATHER_MS };
 })(window);

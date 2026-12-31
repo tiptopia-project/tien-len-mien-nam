@@ -340,6 +340,16 @@
     // Sảnh A đè sảnh đã có tiếng riêng
     const arriving = gatherKey !== null && gatherKey === lastRenderedTableKey;
 
+    const ownerStyle = CardStyles.getStyles().find((s) => s.id === ownerStyleId) || CardStyles.getCurrentStyle();
+    const animated = !plainDeck && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hasImage = (c) => c.rank < 12 && Boolean(ownerStyle.cards[c.id]);
+    // Combo của bộ admin đã có tiếng riêng (lá hình, đôi A, từ 6 lá) thì không kèm tiếng chạm bàn
+    const ownSound =
+      !plainDeck && !!played && played.length > 1 &&
+      (played.length >= 6 ||
+        (played.type === 'pair' && played.top.rank === 11) ||
+        (animated && !played.cards.some((c) => c.rank === 12) && played.cards.some(hasImage)));
+
     if (played && played.type === 'triple') {
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastTripleKey) {
@@ -378,13 +388,18 @@
 
     switch (g.lastEvent.kind) {
       case 'play':
-        if (!bombNow && !plainDeck && !arriving && (!played || played.type !== 'triple')) Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
+        // Bộ bài thường không có tiếng riêng: nước nào cũng dùng tiếng lá bài chạm bàn
+        if (!bombNow && !arriving && !ownSound && (plainDeck || !played || played.type !== 'triple')) {
+          const count = (played || { length: 1 }).length;
+          Audio.sfxCardPlay(count);
+        }
         if (g.cutInSeat !== null && g.cutInSeat !== undefined) {
           showDramaticBanner('CẮT VÒNG!', g.lastEvent.text, '#8be9ff');
         }
         break;
       case 'chop':
-        if (!bombNow && !plainDeck) Audio.sfxChop();
+        if (plainDeck) Audio.sfxCardPlay((played || { length: 1 }).length);
+        else if (!bombNow) Audio.sfxChop();
         showDramaticBanner('CHẶT ĐẸP!', g.lastEvent.text, '#ffd177');
         break;
       case 'instant_win':
@@ -408,7 +423,7 @@
     if (g.lastEvent.unstoppable) {
       // Đánh hết bài (về Nhất / Nhì / Ba) bằng "Không thể cản": chỉ phát tiếng về hạng
       const unstoppableSeat = g.tableCombo ? g.tableOwner : g.shownOwner;
-      showUnstoppable(g.lastEvent, plainDeck || bombNow || g.finishedOrder.includes(unstoppableSeat));
+      showUnstoppable(g.lastEvent, bombNow || g.finishedOrder.includes(unstoppableSeat));
     }
     if (g.lastEvent.ngop) showNgop(g.lastEvent);
   }
@@ -663,16 +678,16 @@
     const g = roomState && roomState.game;
     const unstoppable = Boolean(g && g.lastEvent && g.lastEvent.unstoppable);
     if (entrance === 'storm') {
-      // Các lá tụ về xong thì tia sáng quét qua cả bộ để kết thúc; "Không thể cản" thì nhường tiếng cho nó
+      // Các lá tụ về xong thì cả bộ tích điện rồi tắt; "Không thể cản" thì nhường tiếng cho nó
       Effects.gather(elements);
       if (!unstoppable) Audio.sfxSanhAArrive();
       setTimeout(() => {
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) Effects.sweepGroup(elements);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) Effects.zap(elements);
       }, Effects.GATHER_MS);
       return;
     }
     // Quân 2 (lẻ, đôi, 3 lá) luôn rơi từ trên xuống
-    if (cards.every((c) => c.rank === 12)) Effects.dropIn(elements);
+    if (cards.every((c) => c.rank === 12)) Effects.dropIn(elements, entrance !== 'smash');
     Effects.play(cards, elements, styleId, shown.type, unstoppable, entrance === 'smash');
   }
 
@@ -984,13 +999,17 @@
     layoutHand();
   }
 
-  // Viền đỏ nhấp nháy quanh các lá thuộc hàng chặt, để người chơi không đánh lẻ nhầm
+  // Hiệu ứng tích điện trên các lá thuộc hàng chặt, để người chơi không đánh lẻ nhầm
   function markBombCards(hand) {
     const allowChop = !roomState || !roomState.rules || roomState.rules.allowChop !== false;
     const bombIds = allowChop ? Rules.findBombCardIds(hand) : new Set();
     $('handCards')
       .querySelectorAll('.playing-card')
-      .forEach((el) => el.classList.toggle('is-bomb', bombIds.has(el.dataset.cardId)));
+      .forEach((el) => {
+        const isBomb = bombIds.has(el.dataset.cardId);
+        el.classList.toggle('is-bomb', isBomb);
+        window.TLMN.Effects.setCharged(el, isBomb);
+      });
   }
 
   // Xếp chồng bài trên tay vừa khít bề ngang, theo kích thước thật của lá
