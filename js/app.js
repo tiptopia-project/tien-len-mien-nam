@@ -663,11 +663,11 @@
     const g = roomState && roomState.game;
     const unstoppable = Boolean(g && g.lastEvent && g.lastEvent.unstoppable);
     if (entrance === 'storm') {
-      // Các lá tụ về xong mới đến hiệu ứng lá hình; "Không thể cản" thì nhường tiếng cho nó
+      // Các lá tụ về xong thì tia sáng quét qua cả bộ để kết thúc; "Không thể cản" thì nhường tiếng cho nó
       Effects.gather(elements);
       if (!unstoppable) Audio.sfxSanhAArrive();
       setTimeout(() => {
-        if (elements[0].isConnected) Effects.play(cards, elements, styleId, shown.type, true);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) Effects.sweepGroup(elements);
       }, Effects.GATHER_MS);
       return;
     }

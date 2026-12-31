@@ -502,5 +502,5 @@
     if (twos.length) thunder(twos, silent ? 0 : caught ? 2 : twos.length);
   }
 
-  root.TLMN.Effects = { play, smash, slash, storm, dropIn, gather, GATHER_MS };
+  root.TLMN.Effects = { play, smash, slash, storm, dropIn, gather, sweepGroup, GATHER_MS };
 })(window);
