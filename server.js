@@ -1395,8 +1395,13 @@ server.on('upgrade', (req, socket) => {
   });
 
   const cleanup = () => {
-    if (clients.has(clientId)) {
+    if (!clients.has(clientId)) return;
+    // Lỗi khi xử lý người rớt mạng giữa ván không được làm sập server
+    try {
       handleLeaveRoom(client);
+    } catch (err) {
+      console.error('Lỗi khi người chơi rời bàn:', err);
+    } finally {
       clients.delete(clientId);
     }
   };
