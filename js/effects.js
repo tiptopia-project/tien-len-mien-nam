@@ -421,6 +421,29 @@
     });
   }
 
+  const GATHER_MS = 1000;
+
+  // Sảnh A xuất hiện: mỗi lá bay vào từ một hướng rồi tụ lại đúng chỗ
+  function gather(cards) {
+    cards.forEach((el) => (el.style.animation = 'none'));
+    const far = Math.max(window.innerWidth, window.innerHeight) * 0.7;
+    cards.forEach((el, i) => {
+      // Xen kẽ các phía để hai lá cạnh nhau bay đến từ hai hướng khác nhau
+      const angle = (((i * 5) % cards.length) / cards.length) * Math.PI * 2 - Math.PI / 2;
+      const tilt = el.style.getPropertyValue('--tilt') || '0deg';
+      const spin = i % 2 ? 540 : -540;
+      el.animate(
+        [
+          { transform: `translate(${Math.cos(angle) * far}px, ${Math.sin(angle) * far}px) rotate(${spin}deg) scale(1.5)`, opacity: 0, filter: 'brightness(2.4)', zIndex: 30 },
+          { opacity: 1, offset: 0.2, zIndex: 30 },
+          { transform: `translate(0px, 0px) rotate(${tilt}) scale(1.14)`, opacity: 1, filter: 'brightness(1.9)', zIndex: 30, offset: 0.85 },
+          { transform: `translate(0px, 0px) rotate(${tilt}) scale(1)`, opacity: 1, filter: 'brightness(1)' }
+        ],
+        { duration: 850, delay: (i * 150) / cards.length, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' }
+      );
+    });
+  }
+
   // Các "hàng" được chớp sét đỏ giống 2 cơ
   const BOMB_TYPES = ['three_pair_seq', 'four_kind', 'four_pair_seq'];
 
@@ -479,5 +502,5 @@
     if (twos.length) thunder(twos, silent ? 0 : caught ? 2 : twos.length);
   }
 
-  root.TLMN.Effects = { play, smash, slash, storm, dropIn };
+  root.TLMN.Effects = { play, smash, slash, storm, dropIn, gather, GATHER_MS };
 })(window);

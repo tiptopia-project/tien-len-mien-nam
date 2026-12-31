@@ -626,7 +626,9 @@
       // Bắt bài bằng 2: máy chờ thêm cảnh vỡ bài và sấm chớp
       const catchMs = Rules.catchDelay(g.tableCombo, check.combo);
       g.tableCombo = check.combo;
-      g.fxUntil = Date.now() + Rules.effectDuration(check.combo) + (catchMs ? catchMs + 900 : 0);
+      // Bộ mặc định không có hiệu ứng nên máy không phải chờ
+      const plainDeck = Rules.PLAIN_STYLE_IDS.includes(seat.styleId);
+      g.fxUntil = plainDeck ? 0 : Date.now() + Rules.effectDuration(check.combo) + (catchMs ? catchMs + 900 : 0);
       g.tableOwner = seatIndex;
       g.mustInclude3S = false;
       g.cutInSeat = !isCurrentTurn ? seatIndex : null;

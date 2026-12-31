@@ -740,6 +740,9 @@
   // Thời gian tia sáng chém đứt bài trước khi bộ chặt hiện ra (đủ cho tiếng kiếm phát hết)
   const CHOP_MS = 1200;
 
+  // Bộ bài mặc định (không do admin phát hành): đánh bài không có hiệu ứng hay âm thanh
+  const PLAIN_STYLE_IDS = ['classic', 'moonlit'];
+
   // Sảnh A đè sảnh: sét đánh nhiều phía, chờ hết đoạn chính của sanha.mp3
   const SANH_A_MS = 3400;
 
@@ -771,6 +774,7 @@
     shuffleDeck,
     effectDuration,
     CATCH_MS,
+    PLAIN_STYLE_IDS,
     catchDelay,
     sortByValue,
     sortByGroup,

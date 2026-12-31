@@ -69,7 +69,7 @@
   const CLIPS = {};
   const playing = {};
   const startedAt = {};
-  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecan', 'rank1', 'rank2', 'rank3new', 'kiem', 'xamconew', 'xamco', 'help', 'sanha'].forEach((name) => {
+  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecan', 'rank1', 'rank2', 'rank3new', 'kiem', 'xamconew', 'xamco', 'help', 'sanha', 'sanhaxuathien'].forEach((name) => {
     if (typeof fetch !== 'function') return;
     // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
     const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
@@ -224,6 +224,11 @@
     playClip('sanha');
   }
 
+  // Sảnh A tụ lại sau khi bài cũ vỡ
+  function sfxSanhAArrive() {
+    playClip('sanhaxuathien');
+  }
+
   function sfxChop() {
     playClip('set2');
   }
@@ -299,6 +304,7 @@
     sfxStrike,
     sfxSlash,
     sfxSanhA,
+    sfxSanhAArrive,
     sfxWin,
     sfxLose,
     sfxYourTurn,

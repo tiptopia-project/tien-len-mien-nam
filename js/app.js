@@ -307,7 +307,6 @@
     if (count <= 3) Audio.sfxRank(count);
   }
 
-  let lastAceKey = '';
   // Banner tổng điểm chặt khi vòng khép lại (chờ hiệu ứng chặt / không thể cản chiếu xong)
   let lastSettleTs = 0;
   function showChopSettle() {
@@ -337,15 +336,9 @@
     const ownerStyleId = getSeatStyleId(g.tableCombo ? g.tableOwner : g.shownOwner);
     const plainDeck = !!(CardStyles.getStyles().find((s) => s.id === ownerStyleId) || CardStyles.getCurrentStyle()).isBuiltin;
 
-    // A lẻ vừa đánh: nhận theo lá bài, vì sự kiện có thể đã đổi thành "vòng mới" / "hết ván"
     const played = g.tableCombo || g.shownCombo;
-    if (played && played.type === 'single' && played.top.rank === 11) {
-      const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
-      if (key !== lastAceKey) {
-        lastAceKey = key;
-        if (!plainDeck) Audio.sfxAce();
-      }
-    }
+    // Sảnh A đè sảnh đã có tiếng riêng
+    const arriving = gatherKey !== null && gatherKey === lastRenderedTableKey;
 
     if (played && played.type === 'triple') {
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
@@ -365,7 +358,7 @@
 
     // 3 đôi thông / tứ quý / 4 đôi thông: chỉ có set2 + sanh6, các tiếng khác của nước này tắt hết
     let bombNow = false;
-    if (isBombCombo(played)) {
+    if (isBombCombo(played) && !plainDeck) {
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastBombKey) {
         lastBombKey = key;
@@ -375,7 +368,7 @@
     }
 
     // Combo từ 6 lá trở lên, dùng cho mọi bộ bài; "Không thể cản" thì nhường cho âm thanh riêng
-    if (played && played.length >= 6 && !isBombCombo(played)) {
+    if (played && played.length >= 6 && !isBombCombo(played) && !plainDeck && !arriving) {
       const key = `${roomState.code}:${roomState.roundNumber}:${played.top.id}`;
       if (key !== lastLongKey) {
         lastLongKey = key;
@@ -385,13 +378,13 @@
 
     switch (g.lastEvent.kind) {
       case 'play':
-        if (!bombNow && (plainDeck || !played || played.type !== 'triple')) Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
+        if (!bombNow && !plainDeck && !arriving && (!played || played.type !== 'triple')) Audio.sfxCardPlay((g.tableCombo || g.shownCombo || { length: 1 }).length);
         if (g.cutInSeat !== null && g.cutInSeat !== undefined) {
           showDramaticBanner('CẮT VÒNG!', g.lastEvent.text, '#8be9ff');
         }
         break;
       case 'chop':
-        if (!bombNow) Audio.sfxChop();
+        if (!bombNow && !plainDeck) Audio.sfxChop();
         showDramaticBanner('CHẶT ĐẸP!', g.lastEvent.text, '#ffd177');
         break;
       case 'instant_win':
@@ -415,7 +408,7 @@
     if (g.lastEvent.unstoppable) {
       // Đánh hết bài (về Nhất / Nhì / Ba) bằng "Không thể cản": chỉ phát tiếng về hạng
       const unstoppableSeat = g.tableCombo ? g.tableOwner : g.shownOwner;
-      showUnstoppable(g.lastEvent, bombNow || g.finishedOrder.includes(unstoppableSeat));
+      showUnstoppable(g.lastEvent, plainDeck || bombNow || g.finishedOrder.includes(unstoppableSeat));
     }
     if (g.lastEvent.ngop) showNgop(g.lastEvent);
   }
@@ -635,6 +628,7 @@
   let catchTimer = null;
   let cancelSmash = null;
   const catchLeft = () => Math.max(0, catchUntil - Date.now());
+  let gatherKey = null; // bộ đang trên bàn là sảnh A vừa đè sảnh khác
 
   function stopCatch() {
     clearTimeout(catchTimer);
@@ -643,7 +637,14 @@
     catchUntil = 0;
   }
 
-  function showTableCards(shown, styleId, caught) {
+  // Bộ bài mặc định (không do admin phát hành): không hiệu ứng, không âm thanh khi đánh
+  function isPlainDeck(styleId) {
+    const style = CardStyles.getStyles().find((s) => s.id === styleId) || CardStyles.getCurrentStyle();
+    return !!style.isBuiltin;
+  }
+
+  // entrance: 'smash' = 2 vừa bắt bài, 'storm' = sảnh A vừa đè sảnh
+  function showTableCards(shown, styleId, entrance) {
     const comboWrap = $('tableComboCards');
     comboWrap.innerHTML = '';
     if (!shown || !shown.cards || !shown.cards.length) return;
@@ -656,11 +657,23 @@
       comboWrap.appendChild(el);
     });
     fitTableCards();
-    // Quân 2 (lẻ, đôi, 3 lá) luôn rơi từ trên xuống
-    if (cards.every((c) => c.rank === 12)) window.TLMN.Effects.dropIn(Array.from(comboWrap.children));
+    if (isPlainDeck(styleId)) return;
+    const Effects = window.TLMN.Effects;
+    const elements = Array.from(comboWrap.children);
     const g = roomState && roomState.game;
     const unstoppable = Boolean(g && g.lastEvent && g.lastEvent.unstoppable);
-    window.TLMN.Effects.play(cards, Array.from(comboWrap.children), styleId, shown.type, unstoppable, caught);
+    if (entrance === 'storm') {
+      // Các lá tụ về xong mới đến hiệu ứng lá hình; "Không thể cản" thì nhường tiếng cho nó
+      Effects.gather(elements);
+      if (!unstoppable) Audio.sfxSanhAArrive();
+      setTimeout(() => {
+        if (elements[0].isConnected) Effects.play(cards, elements, styleId, shown.type, true);
+      }, Effects.GATHER_MS);
+      return;
+    }
+    // Quân 2 (lẻ, đôi, 3 lá) luôn rơi từ trên xuống
+    if (cards.every((c) => c.rank === 12)) Effects.dropIn(elements);
+    Effects.play(cards, elements, styleId, shown.type, unstoppable, entrance === 'smash');
   }
 
   function renderTable(prevTurn) {
@@ -723,8 +736,9 @@
       lastRenderedTableKey = tableKey;
       stopCatch();
       const oldCards = Array.from(comboWrap.children);
+      gatherKey = null;
       const delay =
-        !redraw && oldCards.length && tableKey && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        !redraw && oldCards.length && tableKey && !isPlainDeck(styleId) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
           ? Rules.catchDelay(beaten, shown)
           : 0;
       if (delay) {
@@ -732,9 +746,10 @@
         const effect = Rules.canBeatCombo(shown, beaten).isChop ? 'slash' : shown.type === 'straight' ? 'storm' : 'smash';
         catchUntil = Date.now() + delay;
         cancelSmash = window.TLMN.Effects[effect](oldCards);
-        catchTimer = setTimeout(() => showTableCards(shown, styleId, effect === 'smash'), delay);
+        if (effect === 'storm') gatherKey = tableKey;
+        catchTimer = setTimeout(() => showTableCards(shown, styleId, effect), delay);
       } else {
-        showTableCards(shown, styleId, false);
+        showTableCards(shown, styleId);
       }
     }
 
