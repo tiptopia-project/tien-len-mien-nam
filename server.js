@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { pipeline } = require('stream');
 
 const Rules = require('./js/rules.js');
 const AI = require('./js/ai.js');
@@ -43,7 +44,8 @@ async function verifyFirebaseIdToken(idToken) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken })
+    body: JSON.stringify({ idToken }),
+    signal: AbortSignal.timeout(10000)
   });
   if (!res.ok) return null;
   const data = await res.json();
@@ -77,7 +79,10 @@ async function isAdminUser(user, idToken) {
     `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/` +
     SharedConfig.ADMIN_CHECK_PATH;
   try {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${idToken}` } });
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${idToken}` },
+      signal: AbortSignal.timeout(10000)
+    });
     if (res.ok) return true;
     if (res.status !== 404) return false;
     const body = await res.json();
@@ -1318,12 +1323,10 @@ async function handleRequest(req, res) {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Content-Length': stat.size
     });
-    fs.createReadStream(filePath)
-      .on('error', (e) => {
-        console.error('Lỗi đọc file:', e);
-        res.destroy();
-      })
-      .pipe(res);
+    // pipeline đóng file cả khi trình duyệt ngắt giữa chừng (pipe() thì không)
+    pipeline(fs.createReadStream(filePath), res, (e) => {
+      if (e && e.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('Lỗi gửi file:', e);
+    });
   });
 }
 
