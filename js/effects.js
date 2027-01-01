@@ -174,7 +174,7 @@
   }
 
   // twos: các quân 2 vừa đánh, mỗi quân cho tia sét màu riêng
-  // edges: vừa bắt bài, chỉ đánh 2 tia ở hai rìa màn hình
+  // edges: quân 2 và sảnh A / 3 lá A lúc cầm cái, chỉ đánh 2 tia ở hai rìa màn hình
   function thunder(twos, soundCount, edges) {
     const ordered = twos.slice().sort((a, b) => b.suit - a.suit);
     const layer = document.createElement('div');
@@ -710,7 +710,8 @@
 
   // silent: nước đánh "Không thể cản", nhường tiếng cho âm thanh riêng của nó
   // caught: vừa bắt bài bằng 2, bộ bài nào cũng có sấm chớp
-  function play(cards, elements, styleId, comboType, silent, caught) {
+  // lead: đang cầm cái (trên bàn không có bài phải đè)
+  function play(cards, elements, styleId, comboType, silent, caught, lead) {
     // 3 lá A lúc cầm cái (đè xám cô đã có cảnh riêng) ra bài giống hàng chặt
     const tripleAce = comboType === 'triple' && cards.every((c) => c.rank === 11);
     const isBomb = tripleAce || BOMB_TYPES.includes(comboType);
@@ -719,12 +720,16 @@
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const aces = aceColor(cards, comboType);
+    // Cầm cái đánh sảnh A / 3 lá A: rơi xuống và có sét như quân 2, không phóng to
+    const aceLead = lead && (tripleAce || Boolean(aces));
 
     // Quân có ảnh (trừ quân 2): đánh lẻ thì lên bàn như lá số, còn combo thì hiện to kèm viền rồi nhỏ dần
     const pictured = elements.filter((_, i) => cards[i].rank < 12 && style.cards[cards[i].id]);
     if (pictured.length) {
       if (!silent && !isBomb && comboType !== 'single' && !cards.some((c) => c.rank === 12)) root.TLMN.Audio.sfxPicture(cards, comboType);
-      if (comboType === 'single') {
+      if (aceLead) {
+        // Lá bài đang rơi nên bỏ hiệu ứng phóng to
+      } else if (comboType === 'single') {
         setTimeout(() => sweepGroup(pictured), 280); // cardDrop trong styles.css dài 260ms
       } else {
         // Sảnh có hình: phóng to cả lá số cùng lúc; sảnh dài thì phóng ít lại để không tràn màn hình
@@ -754,6 +759,14 @@
       }
     }
 
+    if (aceLead) {
+      const suitKey = tripleAce ? 'hearts' : cards.find((c) => c.rank === 11).suitKey;
+      dropIn(elements, false);
+      elements.forEach((el) => electrify(el, BOLT_COLORS[suitKey][0]));
+      thunder([{ suit: 3, suitKey }], 0, true); // tiếng set2 đã phát từ app.js
+      return;
+    }
+
     // Chờ bài phóng to thu về xong mới gắn tia sét
     if (aces) setTimeout(() => electrifyAces(elements, aces), pictured.length ? 1220 : 300);
 
@@ -769,7 +782,7 @@
     });
     const twos = cards.filter((c) => c.rank === 12);
     // Bắt bằng 2 lẻ thì dùng set2, vì set1 đã phát lúc sét đánh vỡ bài
-    if (twos.length) thunder(twos, silent ? 0 : caught ? 2 : twos.length, caught);
+    if (twos.length) thunder(twos, silent ? 0 : caught ? 2 : twos.length, true); // chỉ 2 tia ở hai bên
   }
 
   root.TLMN.Effects = { play, smash, slash, storm, dropIn, slamGroup, gather, zap, setCharged, GATHER_MS };
