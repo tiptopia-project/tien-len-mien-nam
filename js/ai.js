@@ -65,7 +65,8 @@
     return combo.type === 'four_kind' || combo.type === 'three_pair_seq' || combo.type === 'four_pair_seq';
   }
 
-  function chooseMove(hand, tableCombo, context) {
+  // Cách đánh cơ bản: chỉ nhìn bài của mình và số lá đối thủ
+  function basicMove(hand, tableCombo, context, ranked) {
     const ctx = Object.assign(
       {
         mustInclude3S: false,
@@ -123,6 +124,7 @@
     });
     scored.sort((a, b) => b.value - a.value);
     const best = scored[0];
+    if (ranked) ranked.push(...scored.map((s) => s.play.cards));
 
     // Đang chặn bài: bỏ lượt nếu cái giá quá đắt (xé bộ, phí heo cho quân nhỏ)
     if (tableCombo && !best.play.isChop && !ctx.hasPassedRound) {
@@ -145,8 +147,176 @@
     return best.play.cards;
   }
 
+  // =========================================================
+  // Bot thấy bài cả bàn: đánh thử từng nước đến hết ván rồi chọn nước lời nhất
+  // =========================================================
+  const MAX_CANDIDATES = 12;
+  const TIME_BUDGET_MS = 150; // Node chạy một luồng, không được tính quá lâu
+
+  const playing = (s) => Boolean(s) && !s.ngop && s.hand.length > 0;
+
+  function cloneTable(room) {
+    const g = room.game;
+    return {
+      rules: room.rules,
+      seats: [0, 1, 2, 3].map((i) => {
+        const s = room.seats[i];
+        return s ? {
+          hand: s.hand.slice(), passed: s.passed, ngop: s.ngop,
+          cutInDeclined: s.cutInDeclined, score: 0
+        } : null;
+      }),
+      game: Object.assign({}, g, {
+        finishedOrder: g.finishedOrder.slice(),
+        playedHigh: (g.playedHigh || []).slice()
+      })
+    };
+  }
+
+  function nextSeat(room, from, ignorePassed) {
+    for (let step = 1; step <= 4; step++) {
+      const i = (from + step) % 4;
+      const s = room.seats[i];
+      if (playing(s) && (ignorePassed || !s.passed)) return i;
+    }
+    return from;
+  }
+
+  function newTrick(room, leader) {
+    const g = room.game;
+    Rules.settleChop(room);
+    g.tableCombo = null;
+    g.tableOwner = null;
+    for (const s of room.seats) {
+      if (s) {
+        s.passed = false;
+        s.cutInDeclined = null;
+      }
+    }
+    g.currentTurn = playing(room.seats[leader]) ? leader : nextSeat(room, leader, true);
+  }
+
+  // Giống advanceTurn trong server.js
+  function advance(room, from) {
+    const g = room.game;
+    const active = [0, 1, 2, 3].filter((i) => playing(room.seats[i]));
+    if (active.length <= 1) return;
+    const open = active.filter((i) => i === g.tableOwner || !room.seats[i].passed);
+    const next = nextSeat(room, from, false);
+    const closing = open.length === 0 || (open.length === 1 && open[0] === g.tableOwner) || next === g.tableOwner;
+    const cutIn = closing ? Rules.findCutInSeat(room) : null;
+    if (cutIn !== null) g.currentTurn = cutIn;
+    else if (closing) newTrick(room, g.tableOwner);
+    else g.currentTurn = next;
+  }
+
+  function step(room, cards) {
+    const g = room.game;
+    const i = g.currentTurn;
+    const seat = room.seats[i];
+    if (!cards) {
+      seat.passed = true;
+      seat.cutInDeclined = g.tableCombo ? Rules.comboKey(g.tableCombo) : null;
+      advance(room, i);
+      return;
+    }
+    const combo = Rules.identifyCombo(cards);
+    const isChop = Rules.canBeatCombo(combo, g.tableCombo, { allowChop: room.rules.allowChop }).isChop;
+    const used = new Set(cards.map((c) => c.id));
+    seat.hand = seat.hand.filter((c) => !used.has(c.id));
+    Rules.trackChop(g, i, isChop);
+    g.tableCombo = combo;
+    g.tableOwner = i;
+    g.mustInclude3S = false;
+    g.playedHigh.push(...combo.cards.filter((c) => c.rank >= 11).map((c) => c.value));
+    if (!seat.hand.length) {
+      g.finishedOrder.push(i);
+      if (g.finishedOrder.length === 1) {
+        for (const s of room.seats) if (s && s.hand.length === 13) s.ngop = true;
+      }
+    }
+    const counts = room.seats.filter((s, x) => s && x !== i).map((s) => (s.ngop ? 0 : s.hand.length));
+    const alive = room.seats.filter(playing).length;
+    if (alive > 1 && (Rules.isUnstoppable(combo, counts) ||
+        Rules.isTopByHistory(combo, g.playedHigh, counts, room.rules.allowChop))) {
+      newTrick(room, i);
+    } else {
+      advance(room, i);
+    }
+  }
+
+  function contextOf(room, i) {
+    const s = room.seats[i];
+    const counts = room.seats.filter((o, x) => x !== i && playing(o)).map((o) => o.hand.length);
+    return {
+      mustInclude3S: room.game.mustInclude3S,
+      allowChop: room.rules.allowChop,
+      hasPassedRound: s.passed,
+      opponentCounts: counts.length ? counts : [13]
+    };
+  }
+
+  // Điểm của ghế "me" sau khi mọi người đánh tiếp theo cách cơ bản
+  function simulate(room, me, cards) {
+    const sim = cloneTable(room);
+    const g = sim.game;
+    step(sim, cards);
+    for (let turn = 0; turn < 250; turn++) {
+      if (g.finishedOrder.includes(me) || sim.seats[me].ngop || sim.seats.filter(playing).length <= 1) break;
+      const i = g.currentTurn;
+      step(sim, basicMove(sim.seats[i].hand, g.tableCombo, contextOf(sim, i)));
+    }
+    Rules.settleChop(sim);
+    const total = sim.seats.filter(Boolean).length;
+    const points = { 2: [6, -6], 3: [6, 0, -6], 4: [6, 2, -2, -6] }[total];
+    let pos = g.finishedOrder.indexOf(me);
+    let penalty = 0;
+    if (pos < 0) {
+      const mine = sim.seats[me];
+      const shorter = sim.seats.filter((s) => playing(s) && s.hand.length < mine.hand.length).length;
+      pos = mine.ngop ? total - 1 : g.finishedOrder.length + shorter;
+      if (pos === total - 1) penalty = Rules.calculateLeftoverPenalty(mine.hand).points + (mine.ngop ? 12 : 0);
+    }
+    return points[pos] + sim.seats[me].score - penalty;
+  }
+
+  function chooseMove(hand, tableCombo, context) {
+    const room = context && context.room;
+    const ranked = [];
+    const first = basicMove(hand, tableCombo, context, ranked);
+    if (!room || !ranked.length) return first;
+
+    const key = (cards) => (cards ? cards.map((c) => c.id).sort().join() : '');
+    const candidates = [first];
+    const seen = new Set([key(first)]);
+    const add = (cards) => {
+      if (!seen.has(key(cards))) {
+        seen.add(key(cards));
+        candidates.push(cards);
+      }
+    };
+    if (tableCombo) add(null); // nhịn
+    for (const cards of ranked) {
+      if (candidates.length >= MAX_CANDIDATES) break;
+      add(cards);
+    }
+
+    // Hòa điểm thì giữ nước của cách đánh cơ bản
+    const started = Date.now();
+    let best = first;
+    let bestValue = simulate(room, context.seat, first);
+    for (let c = 1; c < candidates.length && Date.now() - started < TIME_BUDGET_MS; c++) {
+      const value = simulate(room, context.seat, candidates[c]);
+      if (value > bestValue) {
+        best = candidates[c];
+        bestValue = value;
+      }
+    }
+    return best;
+  }
+
   function getHint(hand, tableCombo, context) {
-    const ctx = Object.assign({}, context);
+    const ctx = Object.assign({}, context, { room: null });
     const move = chooseMove(hand, tableCombo, ctx);
     if (move) return move;
     // Even if AI prefers passing strategically, hint button should still show the best legal play if any

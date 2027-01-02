@@ -723,7 +723,9 @@
           mustInclude3S: localRoom.game.mustInclude3S,
           allowChop: localRoom.rules.allowChop,
           hasPassedRound: seat.passed,
-          opponentCounts: oppCounts.length ? oppCounts : [13]
+          opponentCounts: oppCounts.length ? oppCounts : [13],
+          room: localRoom,
+          seat: seatIdx
         });
         if (move && move.length > 0) {
           localApplyPlay(localRoom, seatIdx, move.map((c) => c.id));
