@@ -92,6 +92,11 @@
   display: none;
 }
 
+/* Bộ nền đen: hiện thêm số và chất đối xứng ở góc dưới phải */
+.playing-card.has-shared-bg.dark-bg .card-corner-br {
+  display: flex;
+}
+
 /* Suit SVG sizing */
 .suit-svg {
   width: 100%;
