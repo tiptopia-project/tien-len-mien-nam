@@ -65,11 +65,11 @@
     src.start(ac.currentTime + (delay || 0)); // delay tính bằng giây
   }
 
-  // Âm thanh từ file: default / saomadoduoc = combo hình, giangho = đôi A và 3 lá A, help = sảnh từ 6 lá, sanh6 = chặt, lucbattongtam = tự bỏ lượt, set1 = 1 heo, set2 = từ 2 heo và chặt heo, khongthecanv2 = không thể cản, rank1 / rank2 / rank3new = về nhất / nhì / ba
+  // Âm thanh từ file: default / saomadoduoc = combo hình, giangho = đôi A và 3 lá A, help = sảnh từ 6 lá, sanh6 = chặt, lucbattongtam = tự bỏ lượt, set1 = 1 heo, set2 = từ 2 heo và chặt heo, khongthecanv2 = không thể cản, rank1 / rank2new / rank3new = về nhất / nhì / ba
   const CLIPS = {};
   const playing = {};
   const startedAt = {};
-  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecanv2', 'rank1', 'rank2', 'rank3new', 'kiem', 'xamcov2', 'xamco', 'help', 'sanha', 'sanhaxuathien', 'lucbattongtam'].forEach((name) => {
+  ['default', 'saomadoduoc', 'giangho', 'sanh6', 'set1', 'set2', 'khongthecanv2', 'rank1', 'rank2new', 'rank3new', 'kiem', 'xamcov2', 'xamco', 'help', 'sanha', 'sanhaxuathien', 'lucbattongtam'].forEach((name) => {
     if (typeof fetch !== 'function') return;
     // Tải sẵn để tiếng phát đúng lúc; chỉ giải mã khi phát lần đầu
     const data = fetch(`assets/sounds/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)));
@@ -131,8 +131,8 @@
     clip.buffer
       .then((buffer) => {
         if (cutByLead(name, now)) return;
-        // rank1 chỉ bị tắt khi rank2 phát; rank2 thì không âm nào tắt được
-        if (name === 'rank2' && playing.rank1) playing.rank1.stop();
+        // rank1 chỉ bị tắt khi rank2new phát; rank2new thì không âm nào tắt được
+        if (name === 'rank2new' && playing.rank1) playing.rank1.stop();
         else if (!name.startsWith('rank') && playing[name]) playing[name].stop();
         const source = ac.createBufferSource();
         source.buffer = buffer;
@@ -191,7 +191,7 @@
   }
 
   function sfxRank(rank) {
-    playClip(rank === 3 ? 'rank3new' : `rank${rank}`);
+    playClip(rank === 1 ? 'rank1' : `rank${rank}new`);
   }
 
   function sfxSelect() {
