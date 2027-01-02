@@ -975,7 +975,9 @@ function scheduleBotIfNeeded(room) {
         mustInclude3S: room.game.mustInclude3S,
         allowChop: room.rules.allowChop,
         hasPassedRound: seat.passed,
-        opponentCounts: oppCounts.length ? oppCounts : [13]
+        opponentCounts: oppCounts.length ? oppCounts : [13],
+        room,
+        seat: seatIdx
       });
 
       if (move && move.length > 0) {
