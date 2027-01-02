@@ -24,6 +24,7 @@
   let activeSuitFilter = 'all';
   let pendingSingleCardId = null;
   let hasUnsaved = false;
+  let uploadAbort = null; // khác null nghĩa là đang upload
 
   function showToast(msg, kind) {
     const container = $('toastContainer');
@@ -86,7 +87,8 @@
   // =========================================================
   // Cloudinary Upload Helper
   // =========================================================
-  async function uploadToCloudinary(file, deckId, cardId) {
+  // Dùng XMLHttpRequest vì fetch không báo được tiến độ gửi file
+  function uploadToCloudinary(file, deckId, cardId, signal, onProgress) {
     const cc = SharedConfig.CLOUDINARY_CONFIG;
     const formData = new FormData();
     formData.append('file', file);
@@ -96,15 +98,80 @@
       formData.append('public_id', `${cardId}_${Date.now()}`);
     }
 
-    const res = await fetch(cc.uploadUrl, {
-      method: 'POST',
-      body: formData
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const abort = () => xhr.abort();
+      const done = (fn, value) => {
+        signal.removeEventListener('abort', abort);
+        fn(value);
+      };
+      xhr.open('POST', cc.uploadUrl);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(e.loaded / e.total);
+      };
+      xhr.onload = () => {
+        let data = {};
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch (_) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) {
+          done(resolve, data.secure_url);
+        } else {
+          done(reject, new Error((data.error && data.error.message) || 'Upload Cloudinary thất bại.'));
+        }
+      };
+      xhr.onerror = () => done(reject, new Error('Lỗi mạng khi upload.'));
+      xhr.onabort = () => done(reject, new Error('Đã hủy upload.'));
+      signal.addEventListener('abort', abort);
+      xhr.send(formData);
     });
-    const data = await res.json();
-    if (!res.ok || !data.secure_url) {
-      throw new Error((data.error && data.error.message) || 'Upload Cloudinary thất bại.');
+  }
+
+  function showUploadProgress(label, ratio) {
+    const pct = Math.floor(ratio * 100);
+    $('uploadLabel').textContent = label;
+    $('uploadPercent').textContent = `${pct}%`;
+    $('uploadFill').style.width = `${pct}%`;
+    $('uploadPanel').classList.remove('hidden');
+  }
+
+  // Upload một ảnh lá bài; bấm Hủy thì không gắn ảnh vào bộ bài
+  async function uploadCard(deckId, cardId, file) {
+    if (uploadAbort) {
+      showToast('Đang upload, hãy đợi xong hoặc bấm Hủy.', 'error');
+      return;
     }
-    return data.secure_url;
+    const controller = new AbortController();
+    uploadAbort = controller;
+    const report = (ratio) => showUploadProgress(`Đang tải ${file.name} → ${cardId}`, ratio);
+    const slotEl = document.querySelector(`.card-slot[data-slot-id="${cardId}"]`);
+    if (slotEl) slotEl.classList.add('uploading');
+    report(0);
+    try {
+      const url = await uploadToCloudinary(file, deckId, cardId, controller.signal, report);
+      if (controller.signal.aborted) throw new Error('Đã hủy upload.');
+      // Tìm lại theo id vì config có thể đã được thay mới trong lúc upload (bấm Lưu)
+      const deck = config.customDecks.find((d) => d.id === deckId);
+      if (!deck) throw new Error('Bộ bài đã bị xóa.');
+      deck.cards = deck.cards || {};
+      deck.cards[cardId] = url;
+      if (cardId.startsWith('num_')) deck.numberStyle = 'own';
+      markDirty(true);
+      renderCustomDecksList();
+      renderDeckEditor();
+      showToast(`Upload ${cardId} thành công!`, 'ok');
+    } catch (err) {
+      if (controller.signal.aborted) {
+        showToast('Đã hủy upload.');
+      } else {
+        console.error('Upload failed for', file.name, err);
+        showToast(`Lỗi upload: ${err.message}`, 'error');
+      }
+    } finally {
+      uploadAbort = null;
+      $('uploadPanel').classList.add('hidden');
+      if (slotEl) slotEl.classList.remove('uploading');
+    }
   }
 
   // =========================================================
@@ -233,9 +300,7 @@
       const where = [savedFs ? 'Firestore' : null, savedServer ? 'Server' : null].filter(Boolean).join(' + ');
       showToast(`Đã lưu & xuất bản lên ${where}!`, 'ok');
       if (errors.length > 0) {
-        $('saveStatusDetails').innerHTML = `Lần lưu gần nhất thành công (${where}), nhưng có cảnh báo: <code>${errors.join(' | ')}</code>`;
-      } else {
-        $('saveStatusDetails').innerHTML = `Đã đồng bộ thành công lên <strong>${where}</strong> lúc <code>${new Date(payload.updatedAt).toLocaleString('vi-VN')}</code>.`;
+        showToast(`Có cảnh báo: ${errors.join(' | ')}`, 'error');
       }
       renderAll();
     } else {
@@ -372,13 +437,6 @@
     renderCardSlots(deck);
   }
 
-  // Tải nền 3–10 lên thì chuyển bộ sang dùng nền riêng luôn
-  function useOwnNumberBg(deck, cardId) {
-    if (!cardId.startsWith('num_')) return;
-    deck.numberStyle = 'own';
-    $('deckNumberStyleSelect').value = 'own';
-  }
-
   function getAllCardSlots(deck) {
     const list = [{ id: 'back', title: 'Mặt sau bài', suit: 'back', isBack: true }];
     list.push({ id: 'num_all', title: 'Nền 3–10 (cả 4 chất)', suit: 'num', card: Rules.createCard(0, 0) });
@@ -489,45 +547,6 @@
     pendingSingleCardId = cardId;
     $('singleCardFileInput').value = '';
     $('singleCardFileInput').click();
-  }
-
-  async function handleBulkFiles(fileList) {
-    const deck = getActiveDeck();
-    if (!deck) return;
-    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
-    if (files.length === 0) return;
-
-    const status = $('bulkUploadStatus');
-    let okCount = 0;
-    let skipCount = 0;
-    let failCount = 0;
-
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      const cardId = CardStyles.normalizeFilenameToCardId(f.name);
-      if (!cardId) {
-        skipCount++;
-        status.textContent = `Bỏ qua "${f.name}" (sai quy ước tên) — ${i + 1}/${files.length}`;
-        continue;
-      }
-      status.textContent = `Đang tải ${f.name} → ${cardId} (${i + 1}/${files.length})...`;
-      try {
-        const url = await uploadToCloudinary(f, deck.id, cardId);
-        deck.cards = deck.cards || {};
-        deck.cards[cardId] = url;
-        useOwnNumberBg(deck, cardId);
-        okCount++;
-        markDirty(true);
-        renderCardSlots(deck);
-        renderCustomDecksList();
-      } catch (err) {
-        failCount++;
-        console.error('Bulk upload failed for', f.name, err);
-      }
-    }
-
-    status.textContent = `Hoàn tất: ${okCount} ảnh thành công, ${skipCount} sai tên, ${failCount} lỗi. Nhớ bấm "Lưu & Xuất bản"!`;
-    showToast(`Đã upload ${okCount} ảnh lên Cloudinary!`, okCount > 0 ? 'ok' : 'error');
   }
 
   function populateSettingsForm() {
@@ -729,46 +748,16 @@
     });
 
     // Single card upload
-    $('singleCardFileInput').addEventListener('change', async (e) => {
+    $('singleCardFileInput').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       const deck = getActiveDeck();
       const cardId = pendingSingleCardId;
       if (!file || !deck || !cardId) return;
-
-      const slotEl = document.querySelector(`.card-slot[data-slot-id="${cardId}"]`);
-      if (slotEl) slotEl.classList.add('uploading');
-      showToast(`Đang upload ${cardId} lên Cloudinary...`);
-      try {
-        const url = await uploadToCloudinary(file, deck.id, cardId);
-        deck.cards = deck.cards || {};
-        deck.cards[cardId] = url;
-        useOwnNumberBg(deck, cardId);
-        markDirty(true);
-        renderCardSlots(deck);
-        renderCustomDecksList();
-        showToast(`Upload ${cardId} thành công!`, 'ok');
-      } catch (err) {
-        showToast(`Lỗi upload: ${err.message}`, 'error');
-      } finally {
-        if (slotEl) slotEl.classList.remove('uploading');
-      }
+      uploadCard(deck.id, cardId, file);
     });
 
-    // Bulk upload
-    $('bulkUploadInput').addEventListener('change', (e) => {
-      handleBulkFiles(e.target.files);
-      e.target.value = '';
-    });
-    const dz = $('bulkDropzone');
-    dz.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dz.classList.add('dragover');
-    });
-    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
-    dz.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dz.classList.remove('dragover');
-      handleBulkFiles(e.dataTransfer.files);
+    $('btnCancelUpload').addEventListener('click', () => {
+      if (uploadAbort) uploadAbort.abort();
     });
 
     // Settings dirty tracking
@@ -784,44 +773,9 @@
       $(id).addEventListener('change', () => markDirty(true));
     });
 
-    // Security tab helpers
-    $('btnCopyRules').addEventListener('click', () => {
-      const txt = $('firestoreRulesSnippet').textContent;
-      navigator.clipboard?.writeText(txt).then(
-        () => showToast('Đã chép Firestore Rules!', 'ok'),
-        () => showToast('Không chép được, hãy bôi đen copy thủ công.')
-      );
-    });
-
-    $('btnExportJson').addEventListener('click', () => {
-      collectSettingsFromForm();
-      const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `tlmn-config-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
-
-    $('importJsonInput').addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      try {
-        const parsed = JSON.parse(await file.text());
-        config = SharedConfig.mergeConfig(parsed);
-        activeDeckId = config.customDecks[0] ? config.customDecks[0].id : null;
-        markDirty(true);
-        renderAll();
-        showToast('Đã nhập JSON! Nhớ bấm "Lưu & Xuất bản".', 'ok');
-      } catch (_) {
-        showToast('File JSON không hợp lệ.', 'error');
-      }
-      e.target.value = '';
-    });
-
     // Warn before leaving with unsaved changes
     window.addEventListener('beforeunload', (e) => {
-      if (hasUnsaved) {
+      if (hasUnsaved || uploadAbort) {
         e.preventDefault();
         e.returnValue = '';
       }

@@ -282,27 +282,6 @@ body.admin-body {
 }
 
 /* Dropzone */
-.bulk-dropzone {
-  padding: 18px;
-  border-radius: 14px;
-  border: 2px dashed rgba(246, 184, 86, 0.45);
-  background: rgba(246, 184, 86, 0.06);
-  text-align: center;
-  margin-bottom: 16px;
-  transition: background 0.16s ease, border-color 0.16s ease;
-}
-
-.bulk-dropzone.dragover {
-  background: rgba(246, 184, 86, 0.16);
-  border-color: var(--gold);
-}
-
-.upload-status-bar {
-  margin-top: 10px;
-  font-size: 12.5px;
-  color: var(--moon);
-}
-
 /* Filter chips */
 .suit-filter-bar {
   display: flex;
@@ -431,4 +410,46 @@ body.admin-body {
   .admin-grid-3 {
     grid-template-columns: 1fr;
   }
+}
+
+/* Tiến độ upload */
+.upload-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: min(420px, calc(100vw - 24px));
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.upload-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.upload-panel-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-panel-bar {
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(182, 214, 248, 0.18);
+}
+
+.upload-panel-fill {
+  width: 0;
+  height: 100%;
+  background: var(--gold);
+  transition: width 0.15s linear;
 }

@@ -66,7 +66,6 @@
     <nav class="admin-tabs">
       <button type="button" class="admin-tab active" data-tab="tabDecks">🎴 Bộ bài &amp; Ảnh Cloudinary</button>
       <button type="button" class="admin-tab" data-tab="tabSettings">⚙️ Thiết lập Game</button>
-      <button type="button" class="admin-tab" data-tab="tabSecurity">🔐 Quyền Admin &amp; Firestore</button>
     </nav>
 
     <!-- TAB 1: DECKS & CLOUDINARY -->
@@ -154,19 +153,6 @@
             </div>
           </div>
 
-          <!-- Bulk Cloudinary upload -->
-          <div id="bulkDropzone" class="bulk-dropzone">
-            <strong>Kéo thả nhiều ảnh vào đây để upload hàng loạt lên Cloudinary</strong>
-            <p class="muted-text" style="margin: 6px 0 12px;">
-              Đặt tên file dạng <code>a_spades.png</code>, <code>q_hearts.jpg</code>, <code>j_clubs.webp</code>, <code>2_hearts.png</code>, <code>back.png</code>, <code>num_spades.png</code> (nền 3–10 ♠), <code>num_all.png</code> (nền 3–10 cho cả 4 chất) (hoặc viết tắt <code>3s.png</code>, <code>ah.png</code>, <code>2b.png</code>).
-            </p>
-            <label class="btn btn-moon btn-sm file-btn">
-              📤 Chọn nhiều ảnh từ máy
-              <input id="bulkUploadInput" type="file" accept="image/*" multiple hidden />
-            </label>
-            <div id="bulkUploadStatus" class="upload-status-bar"></div>
-          </div>
-
           <!-- Filter suits -->
           <div id="suitFilterBar" class="suit-filter-bar">
             <button type="button" class="filter-chip active" data-filter="all">Tất cả (30)</button>
@@ -225,62 +211,16 @@
       </section>
     </div>
 
-    <!-- TAB 3: SECURITY & FIRESTORE -->
-    <div id="tabSecurity" class="tab-panel hidden">
-      <section class="admin-section glass-panel">
-        <div class="admin-section-head">
-          <div>
-            <span class="field-label">PHÂN QUYỀN</span>
-            <h3>Tài khoản Admin &amp; sao lưu cấu hình</h3>
-            <p class="muted-text">
-              Chỉ đăng nhập Google. Thêm hoặc bớt Admin trong Firebase Console → Firestore → Rules.
-            </p>
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="btnExportJson" class="btn btn-ghost btn-sm" type="button">⬇ Xuất file cấu hình JSON</button>
-          <label class="btn btn-ghost btn-sm file-btn">
-            ⬆ Nhập JSON
-            <input id="importJsonInput" type="file" accept="application/json" hidden />
-          </label>
-        </div>
-      </section>
+  </div>
 
-      <section class="admin-section glass-panel">
-        <div class="admin-section-head">
-          <div>
-            <span class="field-label">FIREBASE PROJECT: eng-vocab-website</span>
-            <h3>Firestore Security Rules</h3>
-            <p class="muted-text">Chèn đoạn này vào bên trong <code>match /databases/{database}/documents</code> ở Firebase Console → Firestore → Rules (giữ nguyên rules đang có):</p>
-          </div>
-          <button id="btnCopyRules" class="btn btn-moon btn-sm" type="button">Chép Rules</button>
-        </div>
-        <pre id="firestoreRulesSnippet" class="code-block">function isTlmnAdmin() {
-  return request.auth != null
-    &amp;&amp; request.auth.token.firebase.sign_in_provider == 'google.com'
-    &amp;&amp; request.auth.token.email_verified == true
-    &amp;&amp; request.auth.token.email == 'EMAIL_ADMIN';
-}
-
-match /tlmn_admin_check/{id} {
-  allow get: if isTlmnAdmin();
-}
-
-match /tlmn_config/{id} {
-  allow read: if true;
-  allow write: if isTlmnAdmin();
-}
-
-// Rule chung match /{col}/... (nếu có) phải loại trừ tlmn_config và tlmn_admin_check</pre>
-      </section>
-
-      <section class="admin-section glass-panel">
-        <span class="field-label">TRẠNG THÁI LƯU TRỮ</span>
-        <p id="saveStatusDetails" class="muted-text">
-          Cấu hình được đồng bộ song song lên <strong>Firebase Firestore</strong> (<code>tlmn_config/game_settings</code>) và <strong>Server Node.js</strong> (<code>data/config.json</code>, xác thực bằng Firebase ID Token). Ảnh thẻ bài được lưu tại <strong>Cloudinary</strong> (cloud: <code>dglxrlydv</code>, preset: <code>vocab_images</code>).
-        </p>
-      </section>
+  <!-- Tiến độ upload ảnh -->
+  <div id="uploadPanel" class="upload-panel glass-panel hidden" role="status">
+    <div class="upload-panel-head">
+      <span id="uploadLabel" class="upload-panel-label"></span>
+      <strong id="uploadPercent">0%</strong>
     </div>
+    <div class="upload-panel-bar"><div id="uploadFill" class="upload-panel-fill"></div></div>
+    <button id="btnCancelUpload" class="btn btn-outline btn-sm" type="button">✕ Hủy upload</button>
   </div>
 
   <!-- MODAL: CREATE NEW DECK -->

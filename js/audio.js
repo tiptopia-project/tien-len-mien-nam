@@ -85,8 +85,8 @@
   let leadPartner = '';
   let leadOnly = false; // true: tắt cả những tiếng thường được giữ lại
   // Tiếng tự bỏ lượt phát ngay sau nước đánh nên không âm nào được lấn át
-  // Cầm cái đánh sảnh A / 3 lá A: set2 vang trước, các tiếng khác xếp hàng chờ
-  const INTRO_MS = 3700; // dài bằng set2.mp3, muốn tiếng sau vào sớm hơn thì giảm số này
+  // Cầm cái đánh sảnh A / 3 lá A: set2 phát cùng lúc với tiếng tổ hợp A, không bị tiếng đó tắt
+  const INTRO_MS = 3700; // dài bằng set2.mp3
   let introUntil = 0;
   const inIntro = (name) => name === 'set2' && Date.now() < introUntil;
   const isKept = (name) =>
@@ -137,9 +137,7 @@
         const source = ac.createBufferSource();
         source.buffer = buffer;
         source.connect(ac.destination);
-        // Đang chờ set2 thì hẹn giờ phát; stop() trước giờ hẹn vẫn hủy được
-        const wait = name === 'set2' || name === 'lucbattongtam' ? 0 : Math.max(0, introUntil - Date.now());
-        source.start(ac.currentTime + wait / 1000);
+        source.start();
         playing[name] = source;
       })
       .catch(() => {});
@@ -150,7 +148,7 @@
     introUntil = Date.now() + INTRO_MS;
   }
 
-  // Có nước mới lên bàn thì tiếng của nước đó không phải chờ nữa
+  // Có nước mới lên bàn thì set2 không còn được giữ
   function endIntro() {
     introUntil = 0;
   }
