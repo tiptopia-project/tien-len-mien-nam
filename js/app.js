@@ -1427,15 +1427,24 @@
     // Home primary actions
     $('btnQuickAI').addEventListener('click', () => {
       Audio.unlock();
+      openModal('modalBotMode');
+    });
+
+    const startVsAI = (hellBots) => {
+      closeModal('modalBotMode');
+      Audio.unlock();
       syncProfile();
       const def = (activeGameConfig && activeGameConfig.defaultRules) || {};
       const res = net.quickPlayVsAI({
         allowChop: def.allowChop !== false,
         allowInstantWin: def.allowInstantWin !== false,
-        require3SFirstGame: def.require3SFirstGame !== false
+        require3SFirstGame: def.require3SFirstGame !== false,
+        hellBots
       });
       if (res === 'online_pending') pendingAutoStartOnline = true;
-    });
+    };
+    $('btnModeNormal').addEventListener('click', () => startVsAI(false));
+    $('btnModeHell').addEventListener('click', () => startVsAI(true));
 
     $('btnCreateRoom').addEventListener('click', () => {
       Audio.unlock();

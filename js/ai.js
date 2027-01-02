@@ -162,7 +162,7 @@
       seats: [0, 1, 2, 3].map((i) => {
         const s = room.seats[i];
         return s ? {
-          hand: s.hand.slice(), passed: s.passed, ngop: s.ngop,
+          hand: s.hand.slice(), passed: s.passed, ngop: s.ngop, isBot: s.isBot,
           cutInDeclined: s.cutInDeclined, score: 0
         } : null;
       }),
@@ -256,28 +256,50 @@
     };
   }
 
-  // Điểm của ghế "me" sau khi mọi người đánh tiếp theo cách cơ bản
-  function simulate(room, me, cards) {
+  // Người chơi mà phe máy cùng nhắm vào: địa ngục thì từ đầu, thường thì khi họ còn 1–3 lá
+  function teamTargets(room) {
+    return [0, 1, 2, 3].filter((i) => {
+      const s = room.seats[i];
+      return playing(s) && !s.isBot && (room.rules.hellBots || s.hand.length <= 3);
+    });
+  }
+
+  function placementOf(sim, i) {
+    const order = sim.game.finishedOrder;
+    const done = order.indexOf(i);
+    if (done >= 0) return done;
+    const mine = sim.seats[i];
+    if (mine.ngop) return sim.seats.filter(Boolean).length - 1;
+    return order.length + sim.seats.filter((s) => playing(s) && s.hand.length < mine.hand.length).length;
+  }
+
+  // Điểm của ghế "me" sau khi mọi người đánh tiếp theo cách cơ bản.
+  // Có targets thì ưu tiên làm họ mất điểm, điểm của mình chỉ để phân định khi bằng nhau.
+  function simulate(room, me, cards, targets) {
     const sim = cloneTable(room);
     const g = sim.game;
     step(sim, cards);
     for (let turn = 0; turn < 250; turn++) {
-      if (g.finishedOrder.includes(me) || sim.seats[me].ngop || sim.seats.filter(playing).length <= 1) break;
+      const watch = targets.length ? targets : [me];
+      const decided = watch.every((i) => g.finishedOrder.includes(i) || sim.seats[i].ngop);
+      if (decided || sim.seats.filter(playing).length <= 1) break;
       const i = g.currentTurn;
       step(sim, basicMove(sim.seats[i].hand, g.tableCombo, contextOf(sim, i)));
     }
     Rules.settleChop(sim);
     const total = sim.seats.filter(Boolean).length;
     const points = { 2: [6, -6], 3: [6, 0, -6], 4: [6, 2, -2, -6] }[total];
-    let pos = g.finishedOrder.indexOf(me);
-    let penalty = 0;
-    if (pos < 0) {
-      const mine = sim.seats[me];
-      const shorter = sim.seats.filter((s) => playing(s) && s.hand.length < mine.hand.length).length;
-      pos = mine.ngop ? total - 1 : g.finishedOrder.length + shorter;
-      if (pos === total - 1) penalty = Rules.calculateLeftoverPenalty(mine.hand).points + (mine.ngop ? 12 : 0);
-    }
-    return points[pos] + sim.seats[me].score - penalty;
+    const scoreOf = (i) => {
+      const s = sim.seats[i];
+      const pos = placementOf(sim, i);
+      let penalty = 0;
+      if (pos === total - 1 && !g.finishedOrder.includes(i)) {
+        penalty = Rules.calculateLeftoverPenalty(s.hand).points + (s.ngop ? 12 : 0);
+      }
+      return points[pos] + s.score - penalty;
+    };
+    if (!targets.length) return scoreOf(me);
+    return scoreOf(me) - 10 * targets.reduce((sum, i) => sum + scoreOf(i), 0);
   }
 
   function chooseMove(hand, tableCombo, context) {
@@ -303,10 +325,11 @@
 
     // Hòa điểm thì giữ nước của cách đánh cơ bản
     const started = Date.now();
+    const targets = teamTargets(room);
     let best = first;
-    let bestValue = simulate(room, context.seat, first);
+    let bestValue = simulate(room, context.seat, first, targets);
     for (let c = 1; c < candidates.length && Date.now() - started < TIME_BUDGET_MS; c++) {
-      const value = simulate(room, context.seat, candidates[c]);
+      const value = simulate(room, context.seat, candidates[c], targets);
       if (value > bestValue) {
         best = candidates[c];
         bestValue = value;
