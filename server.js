@@ -890,7 +890,14 @@ function applyPlay(room, seatIndex, cardIds) {
     .filter((s, idx) => s && idx !== seatIndex)
     .map((s) => (s.ngop ? 0 : s.hand.length));
   // Giết ngộp: người bị ngộp dừng chơi và về chót, ván vẫn tiếp tục với những người đã ra được bài
-  if (Rules.isUnstoppable(check.combo, opponentCounts)) {
+  // Nhớ các lá A và 2 đã ra trong ván (g tạo mới mỗi ván nên tự xóa)
+  g.playedHigh = g.playedHigh || [];
+  g.playedHigh.push(...check.combo.cards.filter((c) => c.rank >= 11).map((c) => c.value));
+
+  if (
+    Rules.isUnstoppable(check.combo, opponentCounts) ||
+    Rules.isTopByHistory(check.combo, g.playedHigh, opponentCounts, room.rules.allowChop)
+  ) {
     applyUnstoppable(room, seatIndex);
   } else {
     advanceTurn(room, seatIndex);
