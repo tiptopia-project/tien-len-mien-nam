@@ -717,6 +717,25 @@
     return active.length > 0 && active.every((n) => n <= limit);
   }
 
+  // "Không thể cản" theo bài đã ra. played: giá trị các lá A, 2 đã đánh trong ván, gồm cả bộ vừa đánh.
+  // Chỉ dựa vào bài công khai, không nhìn bài trên tay ai.
+  function isTopByHistory(combo, played, opponentCounts, allowChop) {
+    if (!combo) return false;
+    const { type, top, topValue, length } = combo;
+    if (top.rank < 11 || !['single', 'pair', 'triple', 'straight'].includes(type)) return false;
+    const left = (rank) => [0, 1, 2, 3].map((s) => rank * 4 + s).filter((v) => !played.includes(v));
+    // Sảnh chỉ bị đè bởi sảnh cùng độ dài kết thúc bằng A chất lớn hơn
+    if (type === 'straight') return left(11).every((v) => v < topValue);
+    const canBeat = [11, 12].some((r) => {
+      const rest = left(r);
+      return rest.length >= length && rest.some((v) => v > topValue);
+    });
+    if (canBeat) return false;
+    // Heo lẻ / đôi heo còn bị chặt được nếu có người giữ từ 4 lá
+    const choppable = allowChop !== false && top.rank === 12 && type !== 'triple';
+    return !choppable || (opponentCounts || []).every((n) => n <= 3);
+  }
+
   function findCardHolder(hands, rank, suit) {
     for (let i = 0; i < hands.length; i++) {
       if (hands[i].some((c) => c.rank === rank && c.suit === suit)) return i;
@@ -797,6 +816,7 @@
     findCutInSeat,
     settleChop,
     isUnstoppable,
+    isTopByHistory,
     findCardHolder,
     hasFourPairSeqCutIn
   };

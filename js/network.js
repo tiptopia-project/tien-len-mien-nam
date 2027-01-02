@@ -649,7 +649,14 @@
       const opponentCounts = room.seats
         .filter((s, idx) => s && idx !== seatIndex)
         .map((s) => s.hand.length);
-      if (Rules.isUnstoppable(check.combo, opponentCounts)) {
+      // Nhớ các lá A và 2 đã ra trong ván (g tạo mới mỗi ván nên tự xóa)
+      g.playedHigh = g.playedHigh || [];
+      g.playedHigh.push(...check.combo.cards.filter((c) => c.rank >= 11).map((c) => c.value));
+
+      if (
+        Rules.isUnstoppable(check.combo, opponentCounts) ||
+        Rules.isTopByHistory(check.combo, g.playedHigh, opponentCounts, room.rules.allowChop)
+      ) {
         applyUnstoppable(room, seatIndex);
       } else {
         localAdvance(room, seatIndex);
